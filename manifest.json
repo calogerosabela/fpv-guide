@@ -1,0 +1,11 @@
+{
+  "name": "FPV 10\" 3D Гайд",
+  "short_name": "FPV Guide",
+  "description": "Інтерактивний 3D-гайд по 10-дюймовому FPV-дрону (Аналог і Цифра).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a"
+}
