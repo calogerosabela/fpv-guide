@@ -435,17 +435,36 @@
       return obj;
     }
 
-    // 1. Рама
+// 1. Рама (довгі промені + стійки + верхня пластина)
     const frameGroup = new THREE.Group();
     const carbonMat = new THREE.MeshStandardMaterial({ color: 0x273043, roughness: 0.55, metalness: 0.35 });
-    const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 3.2), carbonMat.clone());
+    const standoffMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 });
+
+    // Нижня пластина
+    const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 3.4), carbonMat.clone());
     frameGroup.add(basePlate);
-    const armGeo = new THREE.BoxGeometry(0.32, 0.12, 4.1);
+
+    // Довгі промені (діагональ від мотора до мотора ≈ 8.06)
+    const armGeo = new THREE.BoxGeometry(0.36, 0.14, 8.3);
     const arm1 = new THREE.Mesh(armGeo, carbonMat.clone());
     arm1.rotation.y = Math.PI / 4;
     const arm2 = new THREE.Mesh(armGeo, carbonMat.clone());
     arm2.rotation.y = -Math.PI / 4;
     frameGroup.add(arm1, arm2);
+
+    // Стійки (4 штуки)
+    const standoffGeo = new THREE.CylinderGeometry(0.08, 0.08, 1.05, 10);
+    [[-0.8, 0.52, -1.45], [0.8, 0.52, -1.45], [-0.8, 0.52, 1.45], [0.8, 0.52, 1.45]].forEach(([x, y, z]) => {
+      const s = new THREE.Mesh(standoffGeo, standoffMat);
+      s.position.set(x, y, z);
+      frameGroup.add(s);
+    });
+
+    // Верхня пластина
+    const topPlate = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 3.2), carbonMat.clone());
+    topPlate.position.set(0, 1.05, 0);
+    frameGroup.add(topPlate);
+
     registerPart(frameGroup, 'frame', -0.45);
 
     // 2. Мотори та 3. Пропелери
