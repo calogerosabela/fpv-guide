@@ -539,10 +539,10 @@
     antGroup.add(ant2Group);
     registerPart(antGroup, 'antenna', 1.15);
 
-    // 10. LiPo
+// 10. LiPo (зверху на рамі)
     const lipo = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 2.2), new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.4 }));
-    lipo.position.set(0, -0.52, 0);
-    registerPart(lipo, 'lipo', -1.05);
+    lipo.position.set(0, 1.46, 0.05);
+    registerPart(lipo, 'lipo', 1.45);
 
     // 11. Конденсатор
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.55, 16), new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.35 }));
