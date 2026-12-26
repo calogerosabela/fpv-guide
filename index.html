@@ -3,857 +3,656 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FPV 3D Гайд — 10" Аналог</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <!-- Three.js r128 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <!-- OrbitControls -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-
+  <meta name="theme-color" content="#0f172a" />
+  <title>FPV 10" 3D Гайд — Аналог / Цифра</title>
+  <link rel="manifest" href="./manifest.json" />
   <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
       user-select: none;
     }
+    #canvas-container { width: 100%; height: 100%; position: absolute; inset: 0; }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #0b0e14;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      color: #f8fafc;
-    }
-
-    #canvas-container {
+    /* Верхня панель */
+    .top-bar {
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-      touch-action: none;
-    }
-
-    canvas {
-      display: block;
-      width: 100% !important;
-      height: 100% !important;
-    }
-
-    /* Приховування скролбару для горизонтального списку чіпсів */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-
-    /* Плавна анімація нижньої картки (Bottom Sheet) */
-    #info-sheet {
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
-    }
-    #info-sheet.closed {
-      transform: translateY(105%);
-      opacity: 0;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
       pointer-events: none;
     }
-    #info-sheet.open {
-      transform: translateY(0);
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    /* Тонкий скролбар всередині картки */
-    .sheet-scroll::-webkit-scrollbar {
-      width: 4px;
-    }
-    .sheet-scroll::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.15);
+    .top-bar > * { pointer-events: auto; }
+    .mode-switch {
+      display: flex;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 999px;
+      padding: 3px;
+      backdrop-filter: blur(8px);
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .mode-btn.active.analog { background: #f59e0b; color: #0f172a; }
+    .mode-btn.active.digital { background: #38bdf8; color: #0f172a; }
+
+    .actions { display: flex; gap: 6px; }
+    .pill-btn {
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .pill-btn:active { transform: scale(0.96); }
+
+    /* Швидкі кнопки деталей */
+    .parts-strip {
+      position: fixed;
+      top: 58px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      z-index: 15;
+      scrollbar-width: none;
+    }
+    .parts-strip::-webkit-scrollbar { display: none; }
+    .part-chip {
+      flex: 0 0 auto;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.78);
+      color: #e2e8f0;
+      font-size: 12px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+    .part-chip.selected {
+      background: var(--accent, #f59e0b);
+      color: #0f172a;
+      border-color: transparent;
+      font-weight: 700;
     }
 
-    .glass-panel {
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+    /* Нижня картка */
+    .info-card {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 18px;
+      padding: 14px 16px;
+      z-index: 25;
+      backdrop-filter: blur(12px);
+      max-height: 44dvh;
+      overflow-y: auto;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
     }
-
-    .chip-active {
-      background: linear-gradient(135deg, #f97316, #ea580c);
-      color: #ffffff;
-      border-color: rgba(251, 146, 60, 0.8);
-      box-shadow: 0 4px 14px rgba(249, 115, 22, 0.38);
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .card-title { font-size: 16px; font-weight: 700; color: var(--accent, #f59e0b); }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      color: #cbd5e1;
+    }
+    .card-desc { font-size: 13px; line-height: 1.45; color: #e2e8f0; margin-bottom: 8px; }
+    .meta-row { font-size: 12px; line-height: 1.4; color: #94a3b8; margin-bottom: 4px; }
+    .meta-row strong { color: #f1f5f9; }
+    .warn {
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fecaca;
     }
   </style>
 </head>
-<body class="bg-[#0b0e14] text-slate-100">
-
-  <!-- Контейнер для 3D-сцени -->
+<body>
   <div id="canvas-container"></div>
 
-  <!-- Верхній HUD: заголовок та кнопки керування -->
-  <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 pointer-events-none">
-    <div class="max-w-5xl mx-auto flex flex-col gap-2.5">
-      <div class="flex items-start justify-between gap-2">
-        <!-- Брендинг -->
-        <div class="glass-panel rounded-2xl px-3.5 py-2 pointer-events-auto shadow-lg">
-          <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse shadow-[0_0_8px_#f97316]"></span>
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white">FPV 3D Гайд</h1>
-            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30">10" Аналог</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-0.5">Натисни на деталь дрона або обери нижче</p>
-        </div>
-
-        <!-- Кнопки дій -->
-        <div class="flex items-center gap-2 pointer-events-auto">
-          <button id="btn-explode" class="glass-panel rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800/80 active:scale-95 transition flex items-center gap-1.5 shadow-lg">
-            <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v4m0 10v4m-7-9h4m6 0h4M5.6 5.6l2.8 2.8m7.2 7.2l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/>
-            </svg>
-            <span id="explode-label">Розібрати</span>
-          </button>
-
-          <button id="btn-props" class="glass-panel rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800/80 active:scale-95 transition flex items-center gap-1 shadow-lg" title="Обертати пропелери">
-            <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 12c0-2.5 2-4.5 4.5-4.5S21 9.5 21 12s-2 4.5-4.5 4.5M12 12c0 2.5-2 4.5-4.5 4.5S3 14.5 3 12s2-4.5 4.5-4.5"/>
-            </svg>
-            <span class="hidden sm:inline">Пропи</span>
-          </button>
-
-          <button id="btn-reset" class="glass-panel rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-100 hover:bg-slate-800/80 active:scale-95 transition flex items-center gap-1 shadow-lg" title="Скинути камеру">
-            <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-            </svg>
-            <span class="hidden sm:inline">Скинути</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Горизонтальний скрол-список швидкого вибору деталей -->
-      <div id="parts-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 pointer-events-auto">
-        <!-- Чіпси генеруються через JavaScript -->
-      </div>
+  <div class="top-bar">
+    <div class="mode-switch">
+      <button id="btn-analog" class="mode-btn active analog" onclick="setMode('analog')">Аналог</button>
+      <button id="btn-digital" class="mode-btn" onclick="setMode('digital')">Цифра</button>
     </div>
-  </header>
-
-  <!-- Нижня підказка керування (зникає коли відкрита картка) -->
-  <div id="hint-pill" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none transition-opacity duration-300">
-    <div class="glass-panel rounded-full px-3.5 py-1.5 text-[11px] text-slate-300 flex items-center gap-2 shadow-lg whitespace-nowrap">
-      <span>1 палець — обертати</span>
-      <span class="text-slate-500">•</span>
-      <span>2 пальці — зум</span>
-      <span class="text-slate-500">•</span>
-      <span class="text-orange-400 font-medium">Клік по деталі</span>
+    <div class="actions">
+      <button id="btn-explode" class="pill-btn" onclick="toggleExplode()">Розібрати</button>
+      <button class="pill-btn" onclick="resetCamera()">Скинути</button>
     </div>
   </div>
 
-  <!-- Картка інформації (Bottom Sheet) -->
-  <section id="info-sheet" class="closed fixed bottom-0 left-0 right-0 z-30 p-2 sm:p-4 pointer-events-none">
-    <div class="max-w-xl mx-auto glass-panel rounded-3xl p-4 sm:p-5 shadow-2xl border border-white/15 bg-slate-900/90 pointer-events-auto">
-      <!-- Індикатор перетягування (декор) -->
-      <div class="w-10 h-1 bg-slate-600/80 rounded-full mx-auto mb-3"></div>
+  <div class="parts-strip" id="parts-strip"></div>
 
-      <!-- Заголовок картки -->
-      <div class="flex items-start justify-between gap-3 mb-3">
-        <div>
-          <span id="sheet-category" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30 mb-1.5">Компонент</span>
-          <h2 id="sheet-title" class="text-lg sm:text-xl font-extrabold text-white leading-tight">Назва деталі</h2>
-        </div>
-        <button id="btn-close-sheet" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center shrink-0 transition active:scale-90" aria-label="Закрити">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Вміст картки зі скролом -->
-      <div class="sheet-scroll max-h-[45vh] overflow-y-auto pr-1 space-y-3">
-        <!-- Призначення -->
-        <div>
-          <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Призначення</h3>
-          <p id="sheet-desc" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
-        </div>
-
-        <!-- Характеристики під 10" -->
-        <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-3">
-          <h3 class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1">Рекомендовано під 10" аналог</h3>
-          <p id="sheet-specs" class="text-xs sm:text-sm text-slate-100 font-medium leading-relaxed"></p>
-        </div>
-
-        <!-- Підключення / Pinout -->
-        <div class="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-3">
-          <h3 class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Куди підключати / Пайка (Pinout)</h3>
-          <p id="sheet-pinout" class="text-xs sm:text-sm text-slate-200 font-mono leading-relaxed"></p>
-        </div>
-
-        <!-- Попередження для новачка -->
-        <div class="bg-rose-500/15 border border-rose-500/40 rounded-2xl p-3 flex items-start gap-2.5">
-          <span class="text-rose-400 shrink-0 mt-0.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
-            </svg>
-          </span>
-          <div>
-            <h3 class="text-[11px] font-bold uppercase tracking-wider text-rose-400 mb-0.5">Типова помилка новачка</h3>
-            <p id="sheet-warning" class="text-xs sm:text-sm text-rose-100 leading-snug"></p>
-          </div>
-        </div>
-      </div>
+  <div class="info-card" id="info-card">
+    <div class="card-header">
+      <div class="card-title" id="card-title">10" FPV Дрон (Аналог)</div>
+      <span class="badge" id="card-badge">АНАЛОГ</span>
     </div>
-  </section>
+    <div class="card-desc" id="card-desc">Обертай модель пальцем або мишкою. Натисни на будь-яку деталь або кнопку зверху, щоб побачити опис, підключення та попередження.</div>
+    <div class="meta-row" id="card-pinout"></div>
+    <div class="meta-row" id="card-spec"></div>
+    <div class="warn" id="card-warn" style="display:none;"></div>
+  </div>
 
-  <script>
-    // =========================================================================
-    // 1. БАЗА ЗНАНЬ ПО КОМПОНЕНТАХ 10-ДЮЙМОВОГО FPV-ДРОНА (АНАЛОГ)
-    // =========================================================================
-    const PARTS_DATA = {
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    let currentMode = 'analog';
+    let exploded = false;
+    let selectedId = null;
+
+    const PARTS = {
       frame: {
-        short: "Рама",
-        category: "Конструкція",
-        title: "Рама — Mark4 10\" (Long Range)",
-        desc: "Несучий карбоновий скелет, на якому кріпляться всі вузли дрона. 10-дюймова рама має довгі та товсті промені (зазвичай 7–8 мм), щоб гасити вібрації від великих пропелерів та нести важку батарею або корисне навантаження.",
-        specs: "Карбон T300/T700 • Товщина променів 7–8 мм • Верхня/нижня пластини 2.5–3 мм • Стійки 35 мм • Діагональ ~427 мм.",
-        pinout: "Механічне кріплення гвинтами M3 з фіксатором різьби (синій Loctite). Не має пайки.",
-        warning: "Обов’язково перевіряй затяжку всіх гвинтів променів перед польотом — на 10\" вібрації легко розкручують незафіксований метал."
+        label: 'Рама 10"',
+        analog: {
+          title: 'Рама 10" (карбон)',
+          desc: 'Основа всього дрона. Для 10 дюймів потрібні жорсткі промені (6–7 мм) і надійна фіксація нижньої та верхньої пластин.',
+          pinout: 'Механіка: стеки 30.5×30.5 мм (або 20×20 мм через перехідник).',
+          spec: 'Фокус: мінімізувати вібрації, перевіряти затяжку гвинтів з фіксатором різьби.',
+          warn: 'Не перетягуй гвинти в карбон і завжди перевіряй, чи немає мікротріщин у променях.'
+        },
+        digital: {
+          title: 'Рама 10" (під цифру)',
+          desc: 'Та сама міцна карбонова база, але з акцентом на захист дорогої цифрової камери та прокладання коаксіального кабелю.',
+          pinout: 'Відсік VTX: краще ставити ближче до хвоста з хорошим обдувом.',
+          spec: 'Фокус: м’який TPU-кріпеж для камери, щоб прибрати «желе» на HD-записі.',
+          warn: 'Коаксіальний кабель між камерою і цифровим VTX не повинен тертися об гострі краї карбону.'
+        }
       },
       motors: {
-        short: "Мотори",
-        category: "Тяга",
-        title: "Мотори — 3115 / 3110 (4 шт)",
-        desc: "Безколекторні електродвигуни, що створюють тягу для польоту. Для 10-дюймового дрона потрібні великі низькообертові (низьке KV) мотори з високим крутним моментом, щоб впевнено розкручувати масивні лопаті.",
-        specs: "Розмір 3115 або 3110 • 900KV (під 6S) • Вал 5 мм • Кріплення 19×19 мм.",
-        pinout: "Кожен мотор має 3 силові дроти — паяються по краях плати ESC (порядок не критичний, напрямок обертання налаштовується в Betaflight / BLHeli).",
-        warning: "Не вкручуй занадто довгі гвинти в основу мотора! Якщо гвинт торкнеться мідної обмотки — при першому запуску мотор миттєво згорить."
+        label: 'Мотори',
+        analog: {
+          title: 'Безколекторні мотори (3115 / 3214)',
+          desc: 'Обертають 10-дюймові пропелери. Для 6S зазвичай беруть 900KV–1050KV.',
+          pinout: '3 фазні дроти напряму на майданчики ESC (порядок можна змінити програмно).',
+          spec: 'Типове живлення: 6S LiPo.',
+          warn: 'Слідкуй за довжиною гвинтів кріплення — вони не повинні торкатися обмоток.'
+        },
+        digital: {
+          title: 'Безколекторні мотори (3115 / 3214)',
+          desc: 'Для цифрового сетапу особливо важлива балансировка: вібрації одразу видно на HD-картинці.',
+          pinout: '3 фазні дроти на ESC.',
+          spec: 'Типове живлення: 6S LiPo, ~900KV.',
+          warn: 'Після жорсткого крашу перевіряй, чи не погнутий вал — вібрації псують відеопотік і гіроскоп.'
+        }
       },
-      propellers: {
-        short: "Пропелери",
-        category: "Тяга",
-        title: "Пропелери — 10×4.5×3",
-        desc: "Трилопатеві 10-дюймові пропелери створюють підйомну силу. Для далеких польотів (Long Range) також часто використовують дволопатеві 10×5, які економлять заряд акумулятора.",
-        specs: "Діаметр 10 дюймів • Крок 4.5–5.0 • 2 CW (за годинниковою) та 2 CCW (проти).",
-        pinout: "Фіксуються гайкою з нейлоновою вставкою (M5) затягуванням до упору.",
-        warning: "Завжди перевіряй напрямок пропелерів (CW/CCW) та їх затяжку. Перевернутий пропелер змусить дрон різко перевернутися на старті!"
+      props: {
+        label: 'Пропелери',
+        analog: {
+          title: 'Пропелери 10"',
+          desc: 'Створюють тягу. Обов’язково встановлюються парами CW та CCW відповідно до напрямку обертання в Betaflight.',
+          pinout: 'Кріплення гайкою з нейлоновим фіксатором (або 2 гвинтами).',
+          spec: 'Популярний крок: 10×4.5×3 або 10×5×3.',
+          warn: 'НІКОЛИ не налаштовуй дрон на столі з накрученими пропелерами.'
+        },
+        digital: {
+          title: 'Пропелери 10"',
+          desc: 'Якісні збалансовані пропи критично важливі для плавного HD-відео без артефактів і «желе».',
+          pinout: 'Гайка або фланцеве кріплення по напрямку обертання.',
+          spec: 'Бажано перевіряти краї пропів перед кожним вильотом.',
+          warn: 'Навіть невеликий скол на 10" пропі дає сильну вібрацію — міняй одразу.'
+        }
       },
       fc: {
-        short: "FC",
-        category: "Електроніка",
-        title: "FC — Польотний контролер",
-        desc: "«Мозок» дрона. Містить процесор, гіроскоп (для стабілізації в повітрі) та барометр (часто на 10\"). Отримує команди від приймача RX, накладає телеметрію OSD на відео та керує регулятором ESC.",
-        specs: "Процесор F405 / F722 • Кріплення 30.5×30.5 мм • Вбудований BEC 5V / 9–10V • Підтримка Betaflight / INAV / ArduPilot.",
-        pinout: "З’єднується шлейфом з ESC • RX → UART (TX/RX, 5V, GND) • Камера → CAM/VIN, 5V, GND • VTX → VOUT, TX, 9V/VBAT, GND.",
-        warning: "Перевіряй напругу контактної площадки (5V vs 9V vs VBAT) перед пайкою! Якщо припаяти 5V-прилад на VBAT (25V) — він згорить одразу."
+        label: 'FC',
+        analog: {
+          title: 'FC — Польотний контролер',
+          desc: '«Мозок» дрона: читає гіроскоп, приймає команди від пульта, керує моторами й накладає аналогове OSD на відео.',
+          pinout: 'UART для RX, окремий UART для SmartAudio/IRC Tramp, вхід CAM і вихід VTX.',
+          spec: 'Кріплення: 30.5×30.5 мм через силіконові демпфери.',
+          warn: 'Не плутай 5V і VBAT при пайці периферії — перевіряй мультиметром перед першим увімкненням.'
+        },
+        digital: {
+          title: 'FC — Польотний контролер (з MSP Displayport)',
+          desc: 'Керує дроном і передає цифрове OSD у HD-відеопередавач через один UART (RX/TX навхрест).',
+          pinout: 'Колодка HD VTX: VBAT або BEC (9V/10V/12V), GND, TX→RX, RX→TX.',
+          spec: 'Потрібен вільний UART з підтримкою MSP Displayport.',
+          warn: 'Перевір діапазон напруги твого цифрового VTX перед підключенням до BEC чи VBAT.'
+        }
       },
       esc: {
-        short: "ESC",
-        category: "Електроніка",
-        title: "ESC — Регулятор обертів 4-в-1",
-        desc: "Силова плата, яка приймає команди від польотного контролера (FC) і дозовано подає великий струм від акумулятора на всі 4 мотори.",
-        specs: "Постійний струм 55A–80A (піковий до 100A) • Напруга 6S LiPo / Li-Ion • Прошивка BLHeli_32 / AM32.",
-        pinout: "Головні силові дроти (12AWG) → XT60 + конденсатор • 12 площадок (по 3 на мотор) → двигуни • Шлейф → FC.",
-        warning: "Перше ввімкнення після пайки роби ТІЛЬКИ через смокстопер (обмежувач струму)! Коротке замикання на 6S миттєво спалить плату."
+        label: 'ESC',
+        analog: {
+          title: 'ESC — 4-в-1 регулятор обертів',
+          desc: 'Подає струм на всі 4 мотори. Для 10" дрона зазвичай потрібен запас по струму 60A–80A.',
+          pinout: 'Силові дроти +/- від LiPo через конденсатор; шлейф сигналів іде до FC.',
+          spec: 'Протокол: DShot600.',
+          warn: 'Перше підключення завжди роби через Smoke Stopper.'
+        },
+        digital: {
+          title: 'ESC — 4-в-1 регулятор обертів',
+          desc: 'Той самий силовий вузол 60A–80A. Для цифри важлива чиста фільтрація живлення, щоб не було просадок на VTX.',
+          pinout: 'XT60/XT90 через Low-ESR конденсатор; шлейф на FC.',
+          spec: 'Рекомендується TVS-діод або якісний конденсатор на силових майданчиках.',
+          warn: 'Перше увімкнення — тільки через Smoke Stopper.'
+        }
       },
       rx: {
-        short: "RX",
-        category: "Зв'язок",
-        title: "RX — Приймач керування (ELRS)",
-        desc: "Приймає сигнал від твого пульта керування і передає положення стіків у польотний контролер. На 10-дюймовках стандартом є ELRS 915MHz (для максимальної дальності) або ELRS 2.4GHz.",
-        specs: "ExpressLRS 915MHz або 2.4GHz • Телеметрія 100–500 mW • Т-подібна дипольна антена.",
-        pinout: "4 дроти на вільний UART польотного контролера: 5V → 5V • GND → GND • TX приймача → RX польотника • RX приймача → TX польотника.",
-        warning: "Не переплутай RX і TX хрест-навхрест! З’єднання має йти TX→RX та RX→TX, інакше пульт не побачить дрон."
+        label: 'RX',
+        analog: {
+          title: 'RX — Приймач керування (ELRS)',
+          desc: 'Приймає сигнал від твого пульта (найчастіше ELRS 915 МГц або 2.4 ГГц для дальності).',
+          pinout: '5V → 5V, GND → GND, TX → RX(UART), RX → TX(UART).',
+          spec: 'Антена виноситься подалі від карбону та силових дротів.',
+          warn: 'Не вмикай приймач без підключеної антени та не переплутай TX/RX місцями.'
+        },
+        digital: {
+          title: 'RX — Приймач керування',
+          desc: 'У цифровій системі може бути окремий ELRS або вбудований приймач у відеомодулі (залежно від пульта).',
+          pinout: 'Окремий ELRS: 5V, GND, TX↔RX на вільний UART (або SBUS з модуля).',
+          spec: 'Для великої дальності краще тримати окремий ELRS-лінк.',
+          warn: 'Не залишай антени приймача скрученими під рамою.'
+        }
       },
       vtx: {
-        short: "VTX",
-        category: "Відео (Аналог)",
-        title: "VTX — Аналоговий відеопередавач",
-        desc: "Бере аналоговий відеосигнал (вже з текстом OSD від польотника) і передає його в радіоефір на твої FPV-окуляри. Для 10\" дрона обирають потужні VTX з масивним радіатором.",
-        specs: "Частота 5.8GHz (або 1.2/3.3GHz) • Потужність 1.6W–2.5W (Rush Tank / SpeedyBee TX) • Роз’єм MMCX або SMA.",
-        pinout: "VBAT або 9–12V (згідно мануалу VTX) • GND → GND • VIDEO → VOUT на FC • SmartAudio/IRC Tramp → вільний TX на FC.",
-        warning: "НІКОЛИ не вмикай VTX без прикрученої антени! Без навантаження передавач перегрівається і згоряє за 10–30 секунд."
+        label: 'VTX',
+        analog: {
+          title: 'VTX — Аналоговий відеопередавач',
+          desc: 'Передає аналогову картинку на окуляри або шолом. Мінімальна затримка і плавне «сніження» сигналу на межі дальності.',
+          pinout: '7–26V (або VBAT) + GND, Video In (з FC), SmartAudio/IRC (на TX вільного UART).',
+          spec: 'Затримка: ультранизька (~1–4 мс). Діапазон: 5.8 ГГц (або 1.2/3.3 ГГц).',
+          warn: 'КРИТИЧНО: НІКОЛИ не вмикай аналоговий VTX без прикрученої антени — він згорить за секунди!'
+        },
+        digital: {
+          title: 'VTX — Цифровий відеоблок (DJI / Walksnail / HDZero)',
+          desc: 'Передає чітку HD-картинку в окуляри та часто має вбудований запис DVR на борту.',
+          pinout: 'Живлення BEC (9V–12V) або VBAT (згідно специфікації), GND, TX→RX, RX→TX (MSP Displayport).',
+          spec: 'Якість: HD (720p/1080p). Потрібне хороше охолодження на землі.',
+          warn: 'Не тримай цифровий VTX увімкненим на столі без вентилятора — швидко перегрівається і вимикається.'
+        }
       },
       camera: {
-        short: "Камера",
-        category: "Відео (Аналог)",
-        title: "Камера — Аналогова FPV",
-        desc: "Формує картинку в реальному часі з мінімальною затримкою. Для польотів у сутінках або Long Range популярні світлочутливі камери типу Ratel 2 або Phoenix 2.",
-        specs: "Формат Micro/Nano (19 мм) • Сенсор Starlight/1200TVL • Формат 4:3 або 16:9 • Широкий кут лінзи 2.1 мм.",
-        pinout: "3 дроти: 5V (або 5–36V залежно від моделі) → 5V на FC • GND → GND • VIDEO (жовтий) → CAM/VIN на FC.",
-        warning: "Якщо припаяти відеосигнал напряму на VTX в обхід FC — ти втратиш телеметрію (заряд батареї, висоту, горизонт) в окулярах."
+        label: 'Камера',
+        analog: {
+          title: 'Аналогова FPV-камера',
+          desc: 'Формує відеосигнал CVBS (PAL/NTSC). Проста, недорога і добре тримає картинку у сутінках.',
+          pinout: '5V–36V (залежно від моделі), GND, Video Out (на VIN польотника).',
+          spec: 'Роздільна здатність: ~1200–1500 TVL.',
+          warn: 'Перевіряй, щоб дроти камери не потрапляли у пропелери та не заважали нахилу.'
+        },
+        digital: {
+          title: 'Цифрова HD-камера (MIPI / Coax)',
+          desc: 'З’єднується з цифровим VTX тонким коаксіальним кабелем. Дає набагато вищу деталізацію в окулярах.',
+          pinout: 'Тільки штатний коаксіальний шлейф напряму в цифровий VTX (не в FC!).',
+          spec: 'Високий бітрейт, чутливість до якості об’єктива та м’якого кріплення.',
+          warn: 'Не перегинай коаксіальний кабель під гострим кутом і фіксуй роз’єм.'
+        }
       },
       antenna: {
-        short: "Антена",
-        category: "Відео (Аналог)",
-        title: "Антена VTX (5.8GHz)",
-        desc: "Випромінює відеосигнал у простір. На 10-дюймовках ставлять довгу виносну антену (12–16 см), щоб великий акумулятор та карбонова рама не екранували сигнал за дроном.",
-        specs: "Тип: Lollipop / Foxeer / RHCP (кругова поляризація) • Частота 5.8GHz • Довга ніжка.",
-        pinout: "Накручується на пігтейл SMA (або вставляється в MMCX) від відеопередавача.",
-        warning: "Обов’язково перевір однакову поляризацію на дроні та окулярах (RHCP + RHCP або LHCP + LHCP) — інакше картинка зникне за 100 метрів!"
+        label: 'Антена',
+        analog: {
+          title: 'Антена VTX (Аналог)',
+          desc: 'Відповідає за дальність і чистоту сигналу. Найчастіше ставлять кругову поляризацію (RHCP або LHCP).',
+          pinout: 'Роз’єм SMA або MMCX/IPEX через пігтейл.',
+          spec: 'Правило: на дроні й на окулярах має бути однакова поляризація!',
+          warn: 'Перевіряй тип роз’єму (SMA vs RP-SMA) перед закручуванням, щоб не зламати центральний пін.'
+        },
+        digital: {
+          title: 'Антени VTX (Цифра)',
+          desc: 'Багато цифрових блоків використовують 2 антени (MIMO) для стабільнішого HD-сигналу та боротьби з перешкодами.',
+          pinout: 'IPEX / U.FL або пігтейл на SMA/RP-SMA.',
+          spec: 'Поляризація зазвичай LHCP (залежить від системи) — звіряй з окулярами.',
+          warn: 'Виноси антени вище верхньої пластини та розводь під кутом — карбон екранує сигнал.'
+        }
       },
-      battery: {
-        short: "АКБ",
-        category: "Живлення",
-        title: "Акумулятор — 6S LiPo / Li-Ion",
-        desc: "Головне джерело енергії. Для дальніх польотів на 10\" найчастіше використовують збірки Li-Ion 6S2P (великий час польоту), а для динаміки — високострумові 6S LiPo.",
-        specs: "6S (22.2V номінал / 25.2V заряджений) • 6000–8400 mAh • Силовий роз’єм XT60 або XT90.",
-        pinout: "Підключається до силового роз’єму XT60 ззаду рами. Балансирний роз’єм використовується тільки для зарядки.",
-        warning: "Ніколи не плутай полярність (+ і -) та не залишай дрон надовго з повністю розрядженим акумулятором (нижче 3.0V на банку)."
+      lipo: {
+        label: 'LiPo',
+        analog: {
+          title: 'Акумулятор LiPo / Li-Ion 6S',
+          desc: 'Джерело живлення дрона. Для 10" зазвичай використовують 6S Li-Ion (для дальності) або LiPo (для тяги).',
+          pinout: 'Силовий роз’єм XT60 / XT90 + балансувальний роз’єм.',
+          spec: 'Робоча напруга 6S: 25.2 В (повний заряд) → ~21 В (посадка).',
+          warn: 'Не залишай акумулятор на зарядці без нагляду і не розряджай нижче безпечного порогу.'
+        },
+        digital: {
+          title: 'Акумулятор LiPo / Li-Ion 6S',
+          desc: 'Цифровий VTX споживає трохи більше струму, ніж аналоговий у режимі очікування — враховуй це у часі польоту.',
+          pinout: 'XT60 / XT90, надійно фіксуй двома ременями.',
+          spec: 'Стеж за напругою на OSD — просадка під навантаженням може перезавантажити цифровий лінк.',
+          warn: 'Завжди фіксуй балансувальний роз’єм, щоб його не порубали пропелери.'
+        }
       },
       capacitor: {
-        short: "Конденсатор",
-        category: "Фільтрація",
-        title: "Конденсатор — Low ESR",
-        desc: "Згладжує стрибки напруги (шуми) від різких газувань моторів. Захищає польотний контролер від згорання та прибирає «сніг» і смуги на аналоговому відео.",
-        specs: "Електролітичний Low ESR • 35V (для 6S) • Ємність 1000µF або 2200µF.",
-        pinout: "Паяється паралельно прямо до силових площадок XT60 на платі ESC (довша ніжка — плюс +, смужка на корпусі — мінус -).",
-        warning: "Якщо переплутати плюс і мінус — при першому підключенні батареї конденсатор гучно вибухне!"
+        label: 'Конденсатор',
+        analog: {
+          title: 'Конденсатор Low-ESR',
+          desc: 'Згладжує стрибки напруги від ESC та прибирає смуги/шуми на аналоговому відео.',
+          pinout: 'Паяється паралельно силовим майданчикам +/- на ESC.',
+          spec: 'Для 6S: 35V або 50V, ємність 470–1000 uF.',
+          warn: 'Суворо дотримуйся полярності: біла/сіра смужка з мінусом — тільки на GND (-).'
+        },
+        digital: {
+          title: 'Конденсатор Low-ESR',
+          desc: 'Захищає дорогий цифровий VTX та польотник від високовольтних сплесків при підключенні батареї.',
+          pinout: 'На силові +/- на ESC, якомога коротшими ніжками.',
+          spec: 'Для 6S: 35V/50V 1000 uF (бажано в парі з TVS-діодом).',
+          warn: 'Переплутана полярність конденсатора призведе до його вибуху при подачі живлення.'
+        }
       }
     };
 
-    // =========================================================================
-    // 2. ІНІЦІАЛІЗАЦІЯ СЦЕНИ THREE.JS
-    // =========================================================================
+    // --- THREE.JS СЦЕНА ---
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b0e14);
-    scene.fog = new THREE.FogExp2(0x0b0e14, 0.032);
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.045);
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-    const defaultCamPos = new THREE.Vector3(6.8, 5.2, 7.6);
-    camera.position.copy(defaultCamPos);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(7.5, 5.2, 7.8);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
     container.appendChild(renderer.domElement);
 
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
+    controls.dampingFactor = 0.07;
     controls.minDistance = 3.2;
-    controls.maxDistance = 20;
-    controls.maxPolarAngle = Math.PI / 1.85;
-    controls.target.set(0, 0.35, 0);
+    controls.maxDistance = 18;
+    controls.target.set(0, 0.2, 0);
 
-    // Освітлення
-    const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.65);
-    scene.add(ambientLight);
-
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
-    keyLight.position.set(8, 12, 9);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.width = 1024;
-    keyLight.shadow.mapSize.height = 1024;
-    keyLight.shadow.camera.near = 2;
-    keyLight.shadow.camera.far = 30;
-    const d = 7;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
-    rimLight.position.set(-9, 6, -8);
+    // Світло
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    dirLight.position.set(8, 12, 6);
+    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+    rimLight.position.set(-8, 4, -8);
     scene.add(rimLight);
 
-    const warmFill = new THREE.PointLight(0xf97316, 0.6, 18);
-    warmFill.position.set(0, 1.5, -5);
-    scene.add(warmFill);
-
-    // Сітка на підлозі (технологічна естетика)
-    const grid = new THREE.GridHelper(22, 22, 0x1e293b, 0x111827);
-    grid.position.y = -0.8;
+    // Сітка
+    const grid = new THREE.GridHelper(22, 22, 0x1e293b, 0x131c31);
+    grid.position.y = -1.6;
     scene.add(grid);
 
-    // Матеріали
-    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x1e232a, roughness: 0.45, metalness: 0.25 });
-    const aluMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.3, metalness: 0.85 });
-    const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.8 });
-    const copperMat = new THREE.MeshStandardMaterial({ color: 0xc26d38, roughness: 0.3, metalness: 0.8 });
-    const pcbGreenMat = new THREE.MeshStandardMaterial({ color: 0x0f5c3a, roughness: 0.5, metalness: 0.2 });
-    const pcbBlueMat = new THREE.MeshStandardMaterial({ color: 0x164e63, roughness: 0.5, metalness: 0.2 });
-    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35, metalness: 0.3 });
-    const blackPlasticMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65, metalness: 0.1 });
-    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, metalness: 0.1 });
-    const propMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.2, transparent: true, opacity: 0.88 });
-    const batteryMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45, metalness: 0.25 });
-    const capacitorMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.35, metalness: 0.4 });
-    const silverMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.9 });
+    const partMeshes = [];
+    const explodeOffsets = new Map();
+    const basePositions = new Map();
 
-    // Збереження інтерактивних груп та стану для Exploded View
-    const interactiveParts = {};
-    const clickableMeshes = [];
-    const propGroups = [];
-
-    function createPartGroup(partId, baseY = 0, explodeY = 0) {
-      const group = new THREE.Group();
-      group.userData = { partId, baseY, explodeY };
-      group.position.y = baseY;
-      interactiveParts[partId] = group;
-      return group;
-    }
-
-    // Прив'язка мешу до компонента (з клоном матеріалу для безпечного підсвічування)
-    function registerMesh(mesh, partId) {
-      mesh.material = mesh.material.clone();
-      mesh.userData.partId = partId;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      clickableMeshes.push(mesh);
-      return mesh;
-    }
-
-    // Коренева група дрона
-    const droneRoot = new THREE.Group();
-    scene.add(droneRoot);
-
-    // -------------------------------------------------------------------------
-    // 1. РАМА (Mark4 10")
-    // -------------------------------------------------------------------------
-    const frameGroup = createPartGroup('frame', 0, 0);
-    droneRoot.add(frameGroup);
-
-    // Нижня пластина
-    const bottomPlate = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.1, 3.3), carbonMat), 'frame');
-    bottomPlate.position.y = 0;
-    frameGroup.add(bottomPlate);
-
-    // 4 довгі широкі промені (10" геометрія X)
-    const armAngles = [
-      Math.PI / 4,
-      (3 * Math.PI) / 4,
-      (-3 * Math.PI) / 4,
-      -Math.PI / 4
-    ];
-    const armLength = 3.2;
-    armAngles.forEach((angle) => {
-      const arm = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, armLength), carbonMat), 'frame');
-      const cx = Math.sin(angle) * (armLength * 0.45);
-      const cz = Math.cos(angle) * (armLength * 0.45);
-      arm.position.set(cx, -0.04, cz);
-      arm.rotation.y = angle;
-      frameGroup.add(arm);
-    });
-
-    // Стійки (Standoffs)
-    const standoffCoords = [
-      [-0.72, -1.4], [0.72, -1.4],
-      [-0.72, 1.4], [0.72, 1.4],
-      [-0.72, -0.4], [0.72, -0.4],
-      [-0.72, 0.4], [0.72, 0.4]
-    ];
-    standoffCoords.forEach(([sx, sz]) => {
-      const post = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 12), orangeMat), 'frame');
-      post.position.set(sx, 0.36, sz);
-      frameGroup.add(post);
-    });
-
-    // Верхня пластина (окремо, щоб красиво підійматися в Exploded View)
-    const topPlateGroup = createPartGroup('frame_top', 0.74, 1.5);
-    droneRoot.add(topPlateGroup);
-    const topPlate = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 3.2), carbonMat), 'frame');
-    topPlateGroup.add(topPlate);
-
-    // -------------------------------------------------------------------------
-    // 2. МОТОРИ (3115 типу)
-    // -------------------------------------------------------------------------
-    const motorsGroup = createPartGroup('motors', 0, 0.35);
-    droneRoot.add(motorsGroup);
-
-    const motorPositions = [];
-    const motorRadiusFromCenter = 2.8;
-    armAngles.forEach((angle) => {
-      const mx = Math.sin(angle) * motorRadiusFromCenter;
-      const mz = Math.cos(angle) * motorRadiusFromCenter;
-      motorPositions.push({ x: mx, z: mz });
-
-      // База мотора
-      const base = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.14, 24), darkMetalMat), 'motors');
-      base.position.set(mx, 0.1, mz);
-      motorsGroup.add(base);
-
-      // Мідна обмотка
-      const stator = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 20), copperMat), 'motors');
-      stator.position.set(mx, 0.24, mz);
-      motorsGroup.add(stator);
-
-      // Дзвін (Bell)
-      const bell = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.2, 24), aluMat), 'motors');
-      bell.position.set(mx, 0.34, mz);
-      motorsGroup.add(bell);
-
-      // Вал
-      const shaft = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.25, 12), silverMat), 'motors');
-      shaft.position.set(mx, 0.52, mz);
-      motorsGroup.add(shaft);
-    });
-
-    // -------------------------------------------------------------------------
-    // 3. ПРОПЕЛЕРИ (10" трилопатеві)
-    // -------------------------------------------------------------------------
-    const propsGroup = createPartGroup('propellers', 0.52, 1.85);
-    droneRoot.add(propsGroup);
-
-    motorPositions.forEach((pos, idx) => {
-      const singleProp = new THREE.Group();
-      singleProp.position.set(pos.x, 0, pos.z);
-      singleProp.userData.dir = idx % 2 === 0 ? 1 : -1;
-
-      const hub = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.09, 16), orangeMat), 'propellers');
-      singleProp.add(hub);
-
-      for (let b = 0; b < 3; b++) {
-        const bladeAngle = (b * 2 * Math.PI) / 3;
-        const blade = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 1.68), propMat), 'propellers');
-        blade.position.set(Math.sin(bladeAngle) * 0.86, 0, Math.cos(bladeAngle) * 0.86);
-        blade.rotation.y = bladeAngle;
-        blade.rotation.z = 0.08 * singleProp.userData.dir;
-        singleProp.add(blade);
-      }
-
-      propsGroup.add(singleProp);
-      propGroups.push(singleProp);
-    });
-
-    // -------------------------------------------------------------------------
-    // 4. ESC (Регулятор обертів 4-в-1 — нижня плата стеку)
-    // -------------------------------------------------------------------------
-    const escGroup = createPartGroup('esc', 0.22, 0.55);
-    droneRoot.add(escGroup);
-
-    const escBoard = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.96), pcbBlueMat), 'esc');
-    escGroup.add(escBoard);
-
-    // Деталі радіатора та мосфетів на ESC
-    const escHeatsink = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.06, 0.75), darkMetalMat), 'esc');
-    escHeatsink.position.y = 0.06;
-    escGroup.add(escHeatsink);
-
-    // -------------------------------------------------------------------------
-    // 5. FC (Польотний контролер — верхня плата стеку)
-    // -------------------------------------------------------------------------
-    const fcGroup = createPartGroup('fc', 0.44, 1.05);
-    droneRoot.add(fcGroup);
-
-    const fcBoard = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.92), pcbGreenMat), 'fc');
-    fcGroup.add(fcBoard);
-
-    // Головний чіп F405/F722
-    const mcu = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.28), blackPlasticMat), 'fc');
-    mcu.position.y = 0.05;
-    fcGroup.add(mcu);
-
-    // USB-C порт
-    const usb = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.12), silverMat), 'fc');
-    usb.position.set(0.45, 0.04, 0);
-    fcGroup.add(usb);
-
-    // -------------------------------------------------------------------------
-    // 6. RX (Приймач ELRS з Т-подібною антеною попереду)
-    // -------------------------------------------------------------------------
-    const rxGroup = createPartGroup('rx', 0.18, 0.75);
-    droneRoot.add(rxGroup);
-
-    const rxBoard = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.24), blackPlasticMat), 'rx');
-    rxBoard.position.set(0, 0, 1.05);
-    rxGroup.add(rxBoard);
-
-    // Т-антена ELRS
-    const rxStem = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 8), blackPlasticMat), 'rx');
-    rxStem.rotation.x = Math.PI / 2;
-    rxStem.position.set(0, 0.05, 1.48);
-    rxGroup.add(rxStem);
-
-    const rxTbar = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 8), blackPlasticMat), 'rx');
-    rxTbar.rotation.z = Math.PI / 2;
-    rxTbar.position.set(0, 0.05, 1.66);
-    rxGroup.add(rxTbar);
-
-    // -------------------------------------------------------------------------
-    // 7. VTX (Аналоговий відеопередавач з радіатором ззаду стеку)
-    // -------------------------------------------------------------------------
-    const vtxGroup = createPartGroup('vtx', 0.34, 0.95);
-    droneRoot.add(vtxGroup);
-
-    const vtxBody = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.22, 0.65), aluMat), 'vtx');
-    vtxBody.position.set(0, 0, -0.96);
-    vtxGroup.add(vtxBody);
-
-    // Ребра охолодження
-    for (let i = -3; i <= 3; i++) {
-      const fin = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.62), darkMetalMat), 'vtx');
-      fin.position.set(i * 0.11, 0.02, -0.96);
-      vtxGroup.add(fin);
-    }
-
-    // -------------------------------------------------------------------------
-    // 8. КАМЕРА (Аналогова FPV попереду)
-    // -------------------------------------------------------------------------
-    const camGroup = createPartGroup('camera', 0.38, 0.6);
-    droneRoot.add(camGroup);
-
-    const camBody = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.48), blackPlasticMat), 'camera');
-    camBody.position.set(0, 0, 1.32);
-    camGroup.add(camBody);
-
-    const camLensBarrel = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.26, 20), darkMetalMat), 'camera');
-    camLensBarrel.rotation.x = Math.PI / 2;
-    camLensBarrel.position.set(0, 0, 1.64);
-    camGroup.add(camLensBarrel);
-
-    const camGlass = registerMesh(new THREE.Mesh(
-      new THREE.CylinderGeometry(0.13, 0.13, 0.04, 20),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.9 })
-    ), 'camera');
-    camGlass.rotation.x = Math.PI / 2;
-    camGlass.position.set(0, 0, 1.77);
-    camGroup.add(camGlass);
-
-    // -------------------------------------------------------------------------
-    // 9. АНТЕННА VTX (Довга виносна RHCP ззаду)
-    // -------------------------------------------------------------------------
-    const antGroup = createPartGroup('antenna', 0.55, 1.45);
-    droneRoot.add(antGroup);
-
-    const antStem = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.55, 12), blackPlasticMat), 'antenna');
-    antStem.position.set(0, 0.6, -1.78);
-    antStem.rotation.x = -0.35;
-    antGroup.add(antStem);
-
-    const antHead = registerMesh(new THREE.Mesh(new THREE.SphereGeometry(0.19, 18, 18), orangeMat), 'antenna');
-    antHead.scale.set(1, 1.25, 1);
-    antHead.position.set(0, 1.38, -2.06);
-    antGroup.add(antHead);
-
-    // -------------------------------------------------------------------------
-    // 10. АКУМУЛЯТОР (6S Li-Ion / LiPo зверху) + XT60
-    // -------------------------------------------------------------------------
-    const batGroup = createPartGroup('battery', 1.18, 2.35);
-    droneRoot.add(batGroup);
-
-    const batPack = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 2.35), batteryMat), 'battery');
-    batGroup.add(batPack);
-
-    // Ремінці кріплення
-    const strap1 = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.76, 0.18), orangeMat), 'battery');
-    strap1.position.z = -0.55;
-    batGroup.add(strap1);
-
-    const strap2 = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.76, 0.18), orangeMat), 'battery');
-    strap2.position.z = 0.55;
-    batGroup.add(strap2);
-
-    // Силовий роз'єм XT60 (жовтий)
-    const xt60 = registerMesh(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.34), yellowMat), 'battery');
-    xt60.position.set(0.32, -0.5, -1.45);
-    batGroup.add(xt60);
-
-    // -------------------------------------------------------------------------
-    // 11. КОНДЕНСАТОР (Low ESR 35V 1000uF біля XT60)
-    // -------------------------------------------------------------------------
-    const capGroup = createPartGroup('capacitor', 0.24, 0.75);
-    droneRoot.add(capGroup);
-
-    const capBody = registerMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.48, 18), capacitorMat), 'capacitor');
-    capBody.rotation.z = Math.PI / 2;
-    capBody.position.set(-0.28, 0, -1.42);
-    capGroup.add(capBody);
-
-    // =========================================================================
-    // 3. ГЕНЕРАЦІЯ ЧІПСІВ ШВИДКОГО ВИБОРУ
-    // =========================================================================
-    const chipsContainer = document.getElementById('parts-chips');
-    const chipElements = {};
-
-    Object.entries(PARTS_DATA).forEach(([id, info]) => {
-      const btn = document.createElement('button');
-      btn.className = 'glass-panel shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800/90 transition active:scale-95';
-      btn.textContent = info.short;
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        selectPart(id);
-      });
-      chipsContainer.appendChild(btn);
-      chipElements[id] = btn;
-    });
-
-    // =========================================================================
-    // 4. ІНТЕРАКТИВНІСТЬ: КЛІКИ, ПІДСВІЧУВАННЯ ТА BOTTOM SHEET
-    // =========================================================================
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    let selectedPartId = null;
-
-    const infoSheet = document.getElementById('info-sheet');
-    const hintPill = document.getElementById('hint-pill');
-
-    function clearHighlight() {
-      clickableMeshes.forEach((mesh) => {
-        if (mesh.material.emissive) {
-          mesh.material.emissive.setHex(0x000000);
-          mesh.material.emissiveIntensity = 0;
+    function registerPart(obj, partId, explodeY = 0) {
+      obj.userData.partId = partId;
+      obj.traverse(child => {
+        if (child.isMesh) {
+          child.userData.partId = partId;
+          child.userData.origColor = child.material.color.clone();
+          partMeshes.push(child);
         }
       });
-      Object.values(chipElements).forEach((el) => el.classList.remove('chip-active'));
+      basePositions.set(obj, obj.position.clone());
+      explodeOffsets.set(obj, explodeY);
+      scene.add(obj);
+      return obj;
+    }
+
+    // 1. Рама
+    const frameGroup = new THREE.Group();
+    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x273043, roughness: 0.55, metalness: 0.35 });
+    const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 3.2), carbonMat.clone());
+    frameGroup.add(basePlate);
+    const armGeo = new THREE.BoxGeometry(0.32, 0.12, 4.1);
+    const arm1 = new THREE.Mesh(armGeo, carbonMat.clone());
+    arm1.rotation.y = Math.PI / 4;
+    const arm2 = new THREE.Mesh(armGeo, carbonMat.clone());
+    arm2.rotation.y = -Math.PI / 4;
+    frameGroup.add(arm1, arm2);
+    registerPart(frameGroup, 'frame', -0.45);
+
+    // 2. Мотори та 3. Пропелери
+    const motorPos = [[2.85, 0.25, 2.85], [-2.85, 0.25, 2.85], [2.85, 0.25, -2.85], [-2.85, 0.25, -2.85]];
+    const motorsGroup = new THREE.Group();
+    const propsGroup = new THREE.Group();
+    const motorMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.25 });
+    const propMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, transparent: true, opacity: 0.82 });
+
+    motorPos.forEach(([x, y, z]) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.38, 20), motorMat.clone());
+      m.position.set(x, y, z);
+      motorsGroup.add(m);
+
+      const pHub = new THREE.Group();
+      pHub.position.set(x, y + 0.24, z);
+      const bladeGeo = new THREE.BoxGeometry(2.45, 0.03, 0.2);
+      const b1 = new THREE.Mesh(bladeGeo, propMat.clone());
+      const b2 = new THREE.Mesh(bladeGeo, propMat.clone());
+      b2.rotation.y = Math.PI / 2;
+      pHub.add(b1, b2);
+      pHub.rotation.y = Math.random() * Math.PI;
+      propsGroup.add(pHub);
+    });
+    registerPart(motorsGroup, 'motors', 0.15);
+    registerPart(propsGroup, 'props', 0.95);
+
+    // 4. ESC
+    const esc = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 1.15), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 }));
+    esc.position.set(0, 0.22, 0.1);
+    registerPart(esc, 'esc', 0.25);
+
+    // 5. FC
+    const fc = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.14, 1.05), new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.4 }));
+    fc.position.set(0, 0.46, 0.1);
+    registerPart(fc, 'fc', 0.75);
+
+    // 6. RX
+    const rx = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.45), new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.45 }));
+    rx.position.set(0, 0.22, 1.2);
+    registerPart(rx, 'rx', 0.45);
+
+    // 7. VTX (колір змінюється в режимі Цифра)
+    const vtxMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.4 });
+    const vtx = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.85), vtxMat);
+    vtx.position.set(0, 0.32, -1.05);
+    registerPart(vtx, 'vtx', 0.65);
+
+    // 8. Камера
+    const camMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
+    const cam = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.55, 0.5), camMat);
+    cam.position.set(0, 0.42, 1.62);
+    registerPart(cam, 'camera', 0.3);
+
+    // 9. Антена (у режимі Цифра додаємо 2-гу антену)
+    const antGroup = new THREE.Group();
+    const antMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.3 });
+    const ant1 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 12), antMat.clone());
+    ant1.position.set(0, 1.0, -1.35);
+    const tip1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+    tip1.position.set(0, 1.58, -1.35);
+    antGroup.add(ant1, tip1);
+
+    const ant2Group = new THREE.Group();
+    const ant2 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.1, 12), antMat.clone());
+    ant2.position.set(0.32, 0.98, -1.38);
+    ant2.rotation.z = -0.25;
+    const tip2 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+    tip2.position.set(0.45, 1.52, -1.38);
+    ant2Group.add(ant2, tip2);
+    ant2Group.visible = false;
+    antGroup.add(ant2Group);
+    registerPart(antGroup, 'antenna', 1.15);
+
+    // 10. LiPo
+    const lipo = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 2.2), new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.4 }));
+    lipo.position.set(0, -0.52, 0);
+    registerPart(lipo, 'lipo', -1.05);
+
+    // 11. Конденсатор
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.55, 16), new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.35 }));
+    cap.rotation.x = Math.PI / 2;
+    cap.position.set(0.62, 0.25, -0.55);
+    registerPart(cap, 'capacitor', 0.35);
+
+    // --- UI та логіка ---
+    const strip = document.getElementById('parts-strip');
+    Object.entries(PARTS).forEach(([id, data]) => {
+      const btn = document.createElement('button');
+      btn.className = 'part-chip';
+      btn.textContent = data.label;
+      btn.dataset.id = id;
+      btn.onclick = () => selectPart(id);
+      strip.appendChild(btn);
+    });
+
+    function updateCard(partId) {
+      const isDigital = currentMode === 'digital';
+      document.documentElement.style.setProperty('--accent', isDigital ? '#38bdf8' : '#f59e0b');
+      document.getElementById('card-badge').textContent = isDigital ? 'ЦИФРА' : 'АНАЛОГ';
+
+      if (!partId) {
+        document.getElementById('card-title').textContent = `10" FPV Дрон (${isDigital ? 'Цифра' : 'Аналог'})`;
+        document.getElementById('card-desc').textContent = isDigital
+          ? 'Цифровий режим (HD VTX, коаксіальна камера, 2 антени MIMO). Натисни на деталь, щоб побачити нюанси підключення.'
+          : 'Аналоговий режим (CVBS камера, VTX 5.8 ГГц, мінімальна затримка). Натисни на деталь, щоб побачити опис і попередження.';
+        document.getElementById('card-pinout').textContent = '';
+        document.getElementById('card-spec').textContent = '';
+        document.getElementById('card-warn').style.display = 'none';
+        return;
+      }
+
+      const info = PARTS[partId][currentMode];
+      document.getElementById('card-title').textContent = info.title;
+      document.getElementById('card-desc').textContent = info.desc;
+      document.getElementById('card-pinout').innerHTML = `<strong>Підключення:</strong> ${info.pinout}`;
+      document.getElementById('card-spec').innerHTML = `<strong>Деталі:</strong> ${info.spec}`;
+      const warnEl = document.getElementById('card-warn');
+      warnEl.textContent = '⚠ ' + info.warn;
+      warnEl.style.display = 'block';
     }
 
     function selectPart(partId) {
-      if (!PARTS_DATA[partId]) return;
-      selectedPartId = partId;
-
-      clearHighlight();
-
-      // Підсвітити всі меші цієї деталі
-      clickableMeshes.forEach((mesh) => {
-        if (mesh.userData.partId === partId && mesh.material.emissive) {
-          mesh.material.emissive.setHex(0xf97316);
-          mesh.material.emissiveIntensity = 0.55;
+      selectedId = partId;
+      document.querySelectorAll('.part-chip').forEach(b => {
+        b.classList.toggle('selected', b.dataset.id === partId);
+      });
+      partMeshes.forEach(mesh => {
+        if (mesh.userData.partId === partId) {
+          mesh.material.emissive?.setHex(currentMode === 'digital' ? 0x0c4a6e : 0x78350f);
+        } else {
+          mesh.material.emissive?.setHex(0x000000);
         }
       });
-
-      // Активний чіп
-      if (chipElements[partId]) {
-        chipElements[partId].classList.add('chip-active');
-        chipElements[partId].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      }
-
-      // Заповнити картку
-      const data = PARTS_DATA[partId];
-      document.getElementById('sheet-category').textContent = data.category;
-      document.getElementById('sheet-title').textContent = data.title;
-      document.getElementById('sheet-desc').textContent = data.desc;
-      document.getElementById('sheet-specs').textContent = data.specs;
-      document.getElementById('sheet-pinout').textContent = data.pinout;
-      document.getElementById('sheet-warning').textContent = data.warning;
-
-      infoSheet.classList.remove('closed');
-      infoSheet.classList.add('open');
-      hintPill.style.opacity = '0';
+      updateCard(partId);
     }
 
-    function closeSheet() {
-      selectedPartId = null;
-      clearHighlight();
-      infoSheet.classList.remove('open');
-      infoSheet.classList.add('closed');
-      hintPill.style.opacity = '1';
-    }
+    window.setMode = (mode) => {
+      currentMode = mode;
+      const isDigital = mode === 'digital';
+      document.getElementById('btn-analog').className = `mode-btn ${!isDigital ? 'active analog' : ''}`;
+      document.getElementById('btn-digital').className = `mode-btn ${isDigital ? 'active digital' : ''}`;
 
-    document.getElementById('btn-close-sheet').addEventListener('click', closeSheet);
+      // Візуальна різниця 3D-моделі між Аналогом і Цифрою
+      vtxMat.color.setHex(isDigital ? 0x38bdf8 : 0xf59e0b);
+      camMat.color.setHex(isDigital ? 0x0ea5e9 : 0xef4444);
+      ant2Group.visible = isDigital;
 
-    // Розрізнення кліку від обертання камери
-    let pointerDownPos = { x: 0, y: 0 };
+      updateCard(selectedId);
+      if (selectedId) selectPart(selectedId);
+    };
+
+    window.toggleExplode = () => {
+      exploded = !exploded;
+      document.getElementById('btn-explode').textContent = exploded ? 'Зібрати' : 'Розібрати';
+    };
+
+    window.resetCamera = () => {
+      camera.position.set(7.5, 5.2, 7.8);
+      controls.target.set(0, 0.2, 0);
+      controls.update();
+    };
+
+    // Клік / тап по 3D-деталях
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0, downY = 0;
+
     renderer.domElement.addEventListener('pointerdown', (e) => {
-      pointerDownPos.x = e.clientX;
-      pointerDownPos.y = e.clientY;
+      downX = e.clientX;
+      downY = e.clientY;
     });
-
     renderer.domElement.addEventListener('pointerup', (e) => {
-      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > 6) return; // Це був свайп/обертання
-
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(clickableMeshes, false);
-
-      if (hits.length > 0) {
-        const partId = hits[0].object.userData.partId;
-        selectPart(partId);
-      } else {
-        closeSheet();
+      const hits = raycaster.intersectObjects(partMeshes, false);
+      if (hits.length > 0 && hits[0].object.userData.partId) {
+        selectPart(hits[0].object.userData.partId);
       }
     });
 
-    // =========================================================================
-    // 5. КНОПКИ «РОЗІБРАТИ», «ПРОПЕЛЕРИ» ТА «СКИНУТИ ВИГЛЯД»
-    // =========================================================================
-    let isExploded = false;
-    let spinProps = true;
-    let resettingCamera = false;
-
-    const btnExplode = document.getElementById('btn-explode');
-    const explodeLabel = document.getElementById('explode-label');
-    btnExplode.addEventListener('click', () => {
-      isExploded = !isExploded;
-      explodeLabel.textContent = isExploded ? 'Зібрати' : 'Розібрати';
-      btnExplode.classList.toggle('border-orange-500/60', isExploded);
-    });
-
-    const btnProps = document.getElementById('btn-props');
-    btnProps.addEventListener('click', () => {
-      spinProps = !spinProps;
-      btnProps.classList.toggle('opacity-60', !spinProps);
-    });
-
-    document.getElementById('btn-reset').addEventListener('click', () => {
-      resettingCamera = true;
-    });
-
-    controls.addEventListener('start', () => {
-      resettingCamera = false;
-    });
-
-    // =========================================================================
-    // 6. РЕСАЙЗ ТА ГОЛОВНИЙ ЦИКЛ АНІМАЦІЇ
-    // =========================================================================
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    const clock = new THREE.Clock();
-
     function animate() {
       requestAnimationFrame(animate);
-      const delta = clock.getDelta();
+      propsGroup.children.forEach((p, idx) => { p.rotation.y += idx % 2 === 0 ? 0.04 : -0.04; });
 
-      // Плавний перехід Exploded View
-      Object.values(interactiveParts).forEach((group) => {
-        const targetY = isExploded ? group.userData.explodeY : group.userData.baseY;
-        group.position.y = THREE.MathUtils.lerp(group.position.y, targetY, 0.1);
+      basePositions.forEach((basePos, obj) => {
+        const targetY = basePos.y + (exploded ? (explodeOffsets.get(obj) || 0) : 0);
+        obj.position.y += (targetY - obj.position.y) * 0.1;
       });
-
-      // Легке обертання пропелерів
-      if (spinProps) {
-        propGroups.forEach((p) => {
-          p.rotation.y += delta * 2.2 * p.userData.dir;
-        });
-      }
-
-      // Плавне повернення камери при Reset
-      if (resettingCamera) {
-        camera.position.lerp(defaultCamPos, 0.08);
-        controls.target.lerp(new THREE.Vector3(0, 0.35, 0), 0.08);
-        if (camera.position.distanceTo(defaultCamPos) < 0.05) {
-          resettingCamera = false;
-        }
-      }
 
       controls.update();
       renderer.render(scene, camera);
     }
+    animate();
 
-    window.onload = function () {
-      animate();
-    };
+    // Реєстрація Service Worker для PWA
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>
