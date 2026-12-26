@@ -55,7 +55,7 @@
     .mode-btn.active.analog { background: #f59e0b; color: #0f172a; }
     .mode-btn.active.digital { background: #38bdf8; color: #0f172a; }
 
-    .actions { display: flex; gap: 6px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     .pill-btn {
       border: 1px solid rgba(148, 163, 184, 0.25);
       background: rgba(15, 23, 42, 0.85);
@@ -68,6 +68,11 @@
       backdrop-filter: blur(8px);
     }
     .pill-btn:active { transform: scale(0.96); }
+    .pill-btn.active-fly {
+      background: #22c55e;
+      color: #0f172a;
+      border-color: transparent;
+    }
 
     /* Швидкі кнопки деталей */
     .parts-strip {
@@ -145,6 +150,7 @@
       border: 1px solid rgba(239, 68, 68, 0.35);
       color: #fecaca;
     }
+
     /* Режим польоту — джойстики */
     .joy-overlay {
       position: fixed;
@@ -196,11 +202,6 @@
       transform: translate(-50%, -50%);
       pointer-events: none;
     }
-    .pill-btn.active-fly {
-      background: #22c55e;
-      color: #0f172a;
-      border-color: transparent;
-    }
   </style>
 </head>
 <body>
@@ -214,6 +215,7 @@
     <div class="actions">
       <button id="btn-explode" class="pill-btn" onclick="toggleExplode()">Розібрати</button>
       <button class="pill-btn" onclick="resetCamera()">Скинути</button>
+      <button id="btn-fly" class="pill-btn" onclick="toggleFlyMode()">Політ</button>
     </div>
   </div>
 
@@ -228,6 +230,21 @@
     <div class="meta-row" id="card-pinout"></div>
     <div class="meta-row" id="card-spec"></div>
     <div class="warn" id="card-warn" style="display:none;"></div>
+  </div>
+
+  <div class="joy-overlay" id="joy-overlay">
+    <div class="joy-wrap">
+      <div class="joy-label">Газ / Поворот</div>
+      <div class="joy-base" id="joy-left">
+        <div class="joy-knob" id="knob-left"></div>
+      </div>
+    </div>
+    <div class="joy-wrap">
+      <div class="joy-label">Нахили (Pitch / Roll)</div>
+      <div class="joy-base" id="joy-right">
+        <div class="joy-knob" id="knob-right"></div>
+      </div>
+    </div>
   </div>
 
   <script type="importmap">
@@ -437,7 +454,6 @@
       }
     };
 
-    // --- THREE.JS СЦЕНА ---
     const container = document.getElementById('canvas-container');
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1120);
@@ -458,7 +474,6 @@
     controls.maxDistance = 18;
     controls.target.set(0, 0.2, 0);
 
-    // Світло
     scene.add(new THREE.AmbientLight(0xffffff, 0.65));
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
     dirLight.position.set(8, 12, 6);
@@ -467,10 +482,12 @@
     rimLight.position.set(-8, 4, -8);
     scene.add(rimLight);
 
-    // Сітка
     const grid = new THREE.GridHelper(22, 22, 0x1e293b, 0x131c31);
     grid.position.y = -1.6;
     scene.add(grid);
+
+    const droneGroup = new THREE.Group();
+    scene.add(droneGroup);
 
     const partMeshes = [];
     const explodeOffsets = new Map();
@@ -487,20 +504,18 @@
       });
       basePositions.set(obj, obj.position.clone());
       explodeOffsets.set(obj, explodeY);
-      scene.add(obj);
+      droneGroup.add(obj);
       return obj;
     }
 
-// 1. Рама (довгі промені + стійки + верхня пластина)
+    // 1. Рама (довгі промені + стійки + верхня пластина)
     const frameGroup = new THREE.Group();
     const carbonMat = new THREE.MeshStandardMaterial({ color: 0x273043, roughness: 0.55, metalness: 0.35 });
     const standoffMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 });
 
-    // Нижня пластина
     const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 3.4), carbonMat.clone());
     frameGroup.add(basePlate);
 
-    // Довгі промені (діагональ від мотора до мотора ≈ 8.06)
     const armGeo = new THREE.BoxGeometry(0.36, 0.14, 8.3);
     const arm1 = new THREE.Mesh(armGeo, carbonMat.clone());
     arm1.rotation.y = Math.PI / 4;
@@ -508,7 +523,6 @@
     arm2.rotation.y = -Math.PI / 4;
     frameGroup.add(arm1, arm2);
 
-    // Стійки (4 штуки)
     const standoffGeo = new THREE.CylinderGeometry(0.08, 0.08, 1.05, 10);
     [[-0.8, 0.52, -1.45], [0.8, 0.52, -1.45], [-0.8, 0.52, 1.45], [0.8, 0.52, 1.45]].forEach(([x, y, z]) => {
       const s = new THREE.Mesh(standoffGeo, standoffMat);
@@ -516,11 +530,9 @@
       frameGroup.add(s);
     });
 
-    // Верхня пластина
     const topPlate = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 3.2), carbonMat.clone());
     topPlate.position.set(0, 1.05, 0);
     frameGroup.add(topPlate);
-
     registerPart(frameGroup, 'frame', -0.45);
 
     // 2. Мотори та 3. Пропелери
@@ -563,7 +575,7 @@
     rx.position.set(0, 0.22, 1.2);
     registerPart(rx, 'rx', 0.45);
 
-    // 7. VTX (колір змінюється в режимі Цифра)
+    // 7. VTX
     const vtxMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.4 });
     const vtx = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.85), vtxMat);
     vtx.position.set(0, 0.32, -1.05);
@@ -575,27 +587,27 @@
     cam.position.set(0, 0.42, 1.62);
     registerPart(cam, 'camera', 0.3);
 
-    // 9. Антена (у режимі Цифра додаємо 2-гу антену)
+    // 9. Антена
     const antGroup = new THREE.Group();
     const antMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.3 });
     const ant1 = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 12), antMat.clone());
-    ant1.position.set(0, 1.0, -1.35);
+    ant1.position.set(0, 1.35, -1.35);
     const tip1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
-    tip1.position.set(0, 1.58, -1.35);
+    tip1.position.set(0, 1.93, -1.35);
     antGroup.add(ant1, tip1);
 
     const ant2Group = new THREE.Group();
     const ant2 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.1, 12), antMat.clone());
-    ant2.position.set(0.32, 0.98, -1.38);
+    ant2.position.set(0.32, 1.33, -1.38);
     ant2.rotation.z = -0.25;
     const tip2 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-    tip2.position.set(0.45, 1.52, -1.38);
+    tip2.position.set(0.45, 1.87, -1.38);
     ant2Group.add(ant2, tip2);
     ant2Group.visible = false;
     antGroup.add(ant2Group);
     registerPart(antGroup, 'antenna', 1.15);
 
-// 10. LiPo (зверху на рамі)
+    // 10. LiPo (зверху на рамі)
     const lipo = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.72, 2.2), new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.4 }));
     lipo.position.set(0, 1.46, 0.05);
     registerPart(lipo, 'lipo', 1.45);
@@ -606,7 +618,6 @@
     cap.position.set(0.62, 0.25, -0.55);
     registerPart(cap, 'capacitor', 0.35);
 
-    // --- UI та логіка ---
     const strip = document.getElementById('parts-strip');
     Object.entries(PARTS).forEach(([id, data]) => {
       const btn = document.createElement('button');
@@ -664,7 +675,6 @@
       document.getElementById('btn-analog').className = `mode-btn ${!isDigital ? 'active analog' : ''}`;
       document.getElementById('btn-digital').className = `mode-btn ${isDigital ? 'active digital' : ''}`;
 
-      // Візуальна різниця 3D-моделі між Аналогом і Цифрою
       vtxMat.color.setHex(isDigital ? 0x38bdf8 : 0xf59e0b);
       camMat.color.setHex(isDigital ? 0x0ea5e9 : 0xef4444);
       ant2Group.visible = isDigital;
@@ -684,7 +694,92 @@
       controls.update();
     };
 
-    // Клік / тап по 3D-деталях
+    // --- РЕЖИМ ПОЛЬОТУ (Mode 2) ---
+    let flyMode = false;
+    const input = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
+    const droneVel = new THREE.Vector3();
+    let droneYaw = 0;
+
+    function setupJoystick(baseId, knobId, isLeft) {
+      const base = document.getElementById(baseId);
+      const knob = document.getElementById(knobId);
+      let activeId = null;
+
+      function update(clientX, clientY) {
+        const rect = base.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+        const nx = dx / maxR;
+        const ny = -dy / maxR;
+        if (isLeft) {
+          input.yaw = -nx;
+          input.throttle = ny;
+        } else {
+          input.roll = nx;
+          input.pitch = ny;
+        }
+      }
+
+      function reset() {
+        activeId = null;
+        knob.style.transform = 'translate(-50%, -50%)';
+        if (isLeft) {
+          input.yaw = 0;
+          input.throttle = 0;
+        } else {
+          input.roll = 0;
+          input.pitch = 0;
+        }
+      }
+
+      base.addEventListener('pointerdown', (e) => {
+        activeId = e.pointerId;
+        base.setPointerCapture(e.pointerId);
+        update(e.clientX, e.clientY);
+      });
+      base.addEventListener('pointermove', (e) => {
+        if (e.pointerId === activeId) update(e.clientX, e.clientY);
+      });
+      base.addEventListener('pointerup', (e) => {
+        if (e.pointerId === activeId) reset();
+      });
+      base.addEventListener('pointercancel', (e) => {
+        if (e.pointerId === activeId) reset();
+      });
+    }
+
+    setupJoystick('joy-left', 'knob-left', true);
+    setupJoystick('joy-right', 'knob-right', false);
+
+    window.toggleFlyMode = () => {
+      flyMode = !flyMode;
+      document.getElementById('btn-fly').classList.toggle('active-fly', flyMode);
+      document.getElementById('joy-overlay').classList.toggle('active', flyMode);
+      document.getElementById('info-card').style.display = flyMode ? 'none' : 'block';
+      document.getElementById('parts-strip').style.display = flyMode ? 'none' : 'flex';
+      if (flyMode && exploded) {
+        exploded = false;
+        document.getElementById('btn-explode').textContent = 'Розібрати';
+      }
+      if (!flyMode) {
+        droneGroup.position.set(0, 0, 0);
+        droneGroup.rotation.set(0, 0, 0);
+        droneVel.set(0, 0, 0);
+        droneYaw = 0;
+      }
+      controls.enabled = !flyMode;
+    };
+
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downX = 0, downY = 0;
@@ -694,6 +789,7 @@
       downY = e.clientY;
     });
     renderer.domElement.addEventListener('pointerup', (e) => {
+      if (flyMode) return;
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -712,19 +808,46 @@
 
     function animate() {
       requestAnimationFrame(animate);
-      propsGroup.children.forEach((p, idx) => { p.rotation.y += idx % 2 === 0 ? 0.04 : -0.04; });
+      const spinSpeed = flyMode ? 0.14 + Math.max(0, input.throttle) * 0.25 : 0.04;
+      propsGroup.children.forEach((p, idx) => { p.rotation.y += idx % 2 === 0 ? spinSpeed : -spinSpeed; });
 
       basePositions.forEach((basePos, obj) => {
         const targetY = basePos.y + (exploded ? (explodeOffsets.get(obj) || 0) : 0);
         obj.position.y += (targetY - obj.position.y) * 0.1;
       });
 
+      if (flyMode) {
+        droneYaw += input.yaw * 0.045;
+        const targetPitch = -input.pitch * 0.45;
+        const targetRoll = -input.roll * 0.45;
+
+        droneGroup.rotation.order = 'YXZ';
+        droneGroup.rotation.y = droneYaw;
+        droneGroup.rotation.x += (targetPitch - droneGroup.rotation.x) * 0.15;
+        droneGroup.rotation.z += (targetRoll - droneGroup.rotation.z) * 0.15;
+
+        const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), droneYaw);
+        const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), droneYaw);
+
+        droneVel.addScaledVector(forward, input.pitch * 0.012);
+        droneVel.addScaledVector(right, input.roll * 0.012);
+        droneVel.y += input.throttle * 0.015;
+        droneVel.multiplyScalar(0.92);
+
+        droneGroup.position.add(droneVel);
+        droneGroup.position.y = THREE.MathUtils.clamp(droneGroup.position.y, -0.5, 6);
+
+        const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), droneYaw);
+        const desiredCam = droneGroup.position.clone().add(camOffset);
+        camera.position.lerp(desiredCam, 0.08);
+        controls.target.lerp(droneGroup.position, 0.15);
+      }
+
       controls.update();
       renderer.render(scene, camera);
     }
     animate();
 
-    // Реєстрація Service Worker для PWA
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
