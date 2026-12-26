@@ -145,6 +145,62 @@
       border: 1px solid rgba(239, 68, 68, 0.35);
       color: #fecaca;
     }
+    /* Режим польоту — джойстики */
+    .joy-overlay {
+      position: fixed;
+      inset: auto 0 24px 0;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 24px;
+      z-index: 30;
+      pointer-events: none;
+    }
+    .joy-overlay.active { display: flex; }
+    .joy-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .joy-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #94a3b8;
+      text-transform: uppercase;
+      background: rgba(15, 23, 42, 0.7);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .joy-base {
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      backdrop-filter: blur(8px);
+      position: relative;
+      touch-action: none;
+    }
+    .joy-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--accent, #f59e0b);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .pill-btn.active-fly {
+      background: #22c55e;
+      color: #0f172a;
+      border-color: transparent;
+    }
   </style>
 </head>
 <body>
