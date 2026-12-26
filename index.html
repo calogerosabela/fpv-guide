@@ -818,8 +818,8 @@
 
       if (flyMode) {
         droneYaw += input.yaw * 0.045;
-        const targetPitch = -input.pitch * 0.45;
-        const targetRoll = -input.roll * 0.45;
+        const targetPitch = input.pitch * 0.45;
+        const targetRoll = input.roll * 0.45;
 
         droneGroup.rotation.order = 'YXZ';
         droneGroup.rotation.y = droneYaw;
