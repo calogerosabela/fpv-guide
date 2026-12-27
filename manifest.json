@@ -1,11 +1,25 @@
 {
-  "name": "FPV 10\" 3D Гайд",
-  "short_name": "FPV Guide",
-  "description": "Інтерактивний 3D-гайд по 10-дюймовому FPV-дрону (Аналог і Цифра).",
+  "name": "FPV 10\" 3D Гайд та Симулятор",
+  "short_name": "FPV 10\"",
+  "description": "3D-довідник 10-дюймового FPV-дрона, чек-лист перед армом і симулятор Mode 2.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0b1120",
-  "theme_color": "#0f172a"
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
