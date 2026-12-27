@@ -1,10 +1,12 @@
-import { PARTS_DATA, CHECKLIST_ITEMS } from './parts-data.js';
+import { PARTS_DATA, PART_CATEGORIES, CHECKLIST_ITEMS } from './parts-data.js';
 import { createDroneScene } from './scene-3d.js';
 import { createFlightSim } from './sim-mode2.js';
 
 let currentMode = 'analog';
 let activeTab = 'guide';
 let selectedPartId = null;
+let partCategory = 'all';
+let partQuery = '';
 
 const guideContainer = document.getElementById('guide-canvas');
 const simContainer = document.getElementById('sim-canvas');
@@ -31,11 +33,34 @@ function renderMiniCard(partId) {
   descEl.textContent = info.desc;
 }
 
+function renderFilters() {
+  const row = document.getElementById('parts-filters');
+  if (!row) return;
+  row.innerHTML = '';
+  PART_CATEGORIES.forEach((cat) => {
+    const btn = document.createElement('button');
+    btn.className = `filter-btn ${partCategory === cat.id ? 'active' : ''}`;
+    btn.textContent = cat.label;
+    btn.onclick = () => {
+      partCategory = cat.id;
+      renderFilters();
+      renderPartsList();
+    };
+    row.appendChild(btn);
+  });
+}
+
 function renderPartsList() {
   const listEl = document.getElementById('parts-list');
   listEl.innerHTML = '';
+  const q = partQuery.trim().toLowerCase();
+
   Object.entries(PARTS_DATA).forEach(([id, item]) => {
+    if (partCategory !== 'all' && item.category !== partCategory) return;
     const info = item[currentMode];
+    const hay = `${item.label} ${info.title} ${info.desc} ${info.pinout} ${info.spec} ${info.warn}`.toLowerCase();
+    if (q && !hay.includes(q)) return;
+
     const card = document.createElement('div');
     card.className = 'part-card';
     card.innerHTML = `
@@ -47,6 +72,17 @@ function renderPartsList() {
     `;
     listEl.appendChild(card);
   });
+
+  if (!listEl.children.length) {
+    listEl.innerHTML = '<div class="meta" style="text-align:center; padding:18px 0;">Нічого не знайдено.</div>';
+  }
+}
+
+function updateCheckProgress(saved) {
+  const el = document.getElementById('check-progress');
+  if (!el) return;
+  const done = CHECKLIST_ITEMS.filter((item) => Boolean(saved[item.id])).length;
+  el.textContent = `Виконано: ${done} / ${CHECKLIST_ITEMS.length}`;
 }
 
 function renderChecklist() {
@@ -70,10 +106,23 @@ function renderChecklist() {
       saved[item.id] = input.checked;
       localStorage.setItem('fpv_checklist_v1', JSON.stringify(saved));
       label.classList.toggle('done', input.checked);
+      updateCheckProgress(saved);
     });
     listEl.appendChild(label);
   });
+
+  updateCheckProgress(saved);
 }
+
+window.onSearchParts = (val) => {
+  partQuery = val || '';
+  renderPartsList();
+};
+
+window.resetChecklist = () => {
+  localStorage.removeItem('fpv_checklist_v1');
+  renderChecklist();
+};
 
 window.setMode = (mode) => {
   currentMode = mode;
@@ -84,6 +133,7 @@ window.setMode = (mode) => {
 
   droneScene.setMode(mode);
   renderMiniCard(selectedPartId);
+  renderFilters();
   renderPartsList();
 };
 
@@ -122,6 +172,7 @@ function loop() {
 }
 
 renderMiniCard(null);
+renderFilters();
 renderPartsList();
 renderChecklist();
 droneScene.resize();
