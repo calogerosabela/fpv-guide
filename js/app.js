@@ -100,6 +100,12 @@ window.resetSim = () => {
   flightSim.reset();
 };
 
+window.toggleSimCamera = () => {
+  const mode = flightSim.toggleCameraMode();
+  const btn = document.getElementById('btn-cam-mode');
+  if (btn) btn.textContent = mode === 'fpv' ? 'Камера: FPV' : 'Камера: Ззаду';
+};
+
 window.switchTab = (tab) => {
   activeTab = tab;
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === tab));
