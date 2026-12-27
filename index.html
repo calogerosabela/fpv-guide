@@ -18,6 +18,7 @@
         <button id="btn-digital" class="mode-btn" onclick="setMode('digital')">Цифра</button>
       </div>
       <div class="actions">
+        <button id="btn-wires" class="pill-btn" onclick="toggleWires()">Лінії: ВКЛ</button>
         <button id="btn-explode" class="pill-btn" onclick="toggleExplode()">Розібрати</button>
         <button class="pill-btn" onclick="resetCamera()">Скинути</button>
       </div>
@@ -26,7 +27,7 @@
       <div class="mini-card-head">
         <div id="mini-title" class="mini-card-title">10" FPV (Аналог)</div>
       </div>
-      <div id="mini-desc" class="mini-card-desc">Натисни на деталь у 3D-сцені, щоб побачити її роль.</div>
+      <div id="mini-desc" class="mini-card-desc">Натисни на деталь у 3D-сцені, щоб побачити її роль і зв’язки.</div>
     </div>
   </section>
 
@@ -35,6 +36,13 @@
     <div class="page-scroll">
       <h1 class="page-title">Деталі та підключення</h1>
       <p class="page-sub">Описи, UART і попередження автоматично підлаштовуються під перемикач Аналог / Цифра.</p>
+      <input
+        type="search"
+        class="search-input"
+        placeholder="Пошук: UART, VTX, ELRS, 6S..."
+        oninput="onSearchParts(this.value)"
+      />
+      <div id="parts-filters" class="filter-row"></div>
       <div id="parts-list"></div>
     </div>
   </section>
@@ -70,6 +78,10 @@
     <div class="page-scroll">
       <h1 class="page-title">Чек-лист перед армом</h1>
       <p class="page-sub">Прогрес зберігається локально на пристрої.</p>
+      <div class="check-actions">
+        <span id="check-progress" class="check-progress">Виконано: 0 / 9</span>
+        <button class="pill-btn" onclick="resetChecklist()">Скинути</button>
+      </div>
       <div id="checklist-list"></div>
     </div>
   </section>
