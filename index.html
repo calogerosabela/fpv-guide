@@ -42,9 +42,10 @@
   <!-- Сторінка 3: Симулятор польоту (Mode 2) -->
   <section class="page" data-page="fly">
     <div id="sim-canvas" class="canvas-box"></div>
-    <div id="sim-hud" class="hud">Mode 2 · Висота: 1.6 м · Газ: 0%</div>
+    <div id="sim-hud" class="hud">Ззаду · Висота: 1.6 м · Газ: 0% · Кільця: 0/3</div>
     <div class="top-bar" style="justify-content: flex-end;">
       <div class="actions">
+        <button id="btn-cam-mode" class="pill-btn" onclick="toggleSimCamera()">Камера: Ззаду</button>
         <button class="pill-btn" onclick="resetSim()">Скинути позицію</button>
       </div>
     </div>
