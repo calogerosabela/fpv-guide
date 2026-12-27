@@ -63,6 +63,7 @@ export function createFlightSim(container, hudEl) {
 
   const input = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
   const vel = new THREE.Vector3();
+  const worldUp = new THREE.Vector3(0, 1, 0);
   let yawAngle = 0;
 
   function setupJoystick(baseId, knobId, isLeft) {
@@ -151,15 +152,15 @@ export function createFlightSim(container, hudEl) {
 
     yawAngle += input.yaw * 0.045;
     const targetPitch = input.pitch * 0.45;
-    const targetRoll = input.roll * 0.45;
+    const targetRoll = -input.roll * 0.45;
 
     drone.rotation.order = 'YXZ';
     drone.rotation.y = yawAngle;
     drone.rotation.x += (targetPitch - drone.rotation.x) * 0.15;
     drone.rotation.z += (targetRoll - drone.rotation.z) * 0.15;
 
-    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yawAngle);
-    const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yawAngle);
+    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(worldUp, yawAngle);
+    const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
 
     vel.addScaledVector(forward, input.pitch * 0.014);
     vel.addScaledVector(right, input.roll * 0.014);
@@ -169,7 +170,7 @@ export function createFlightSim(container, hudEl) {
     drone.position.add(vel);
     drone.position.y = THREE.MathUtils.clamp(drone.position.y, -0.5, 10);
 
-    const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), yawAngle);
+    const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(worldUp, yawAngle);
     camera.position.lerp(drone.position.clone().add(camOffset), 0.08);
     camera.lookAt(drone.position);
 
