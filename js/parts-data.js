@@ -1,6 +1,7 @@
 export const PARTS_DATA = {
   frame: {
     label: 'Рама 10"',
+    category: 'frame',
     analog: {
       title: 'Рама 10" (карбон)',
       desc: 'Жорстка база для 10-дюймових променів (6–7 мм) зі стійками та верхньою пластиною під LiPo.',
@@ -18,6 +19,7 @@ export const PARTS_DATA = {
   },
   motors: {
     label: 'Мотори',
+    category: 'power',
     analog: {
       title: 'Мотори 3115 / 3214',
       desc: 'Тягові мотори під 10" пропелери (зазвичай 900KV–1050KV на 6S).',
@@ -35,6 +37,7 @@ export const PARTS_DATA = {
   },
   props: {
     label: 'Пропелери',
+    category: 'power',
     analog: {
       title: 'Пропелери 10"',
       desc: 'Пари CW/CCW згідно з напрямком обертання в Betaflight.',
@@ -52,6 +55,7 @@ export const PARTS_DATA = {
   },
   fc: {
     label: 'FC',
+    category: 'elec',
     analog: {
       title: 'FC — Польотний контролер',
       desc: 'Гіроскоп, прийом команд, керування моторами та аналогове OSD.',
@@ -69,6 +73,7 @@ export const PARTS_DATA = {
   },
   esc: {
     label: 'ESC',
+    category: 'power',
     analog: {
       title: 'ESC 4-в-1 (60A–80A)',
       desc: 'Силовий каскад для чотирьох моторів 10" класу.',
@@ -86,6 +91,7 @@ export const PARTS_DATA = {
   },
   rx: {
     label: 'RX',
+    category: 'elec',
     analog: {
       title: 'RX — Приймач (ELRS)',
       desc: 'Канал керування (915 МГц або 2.4 ГГц).',
@@ -103,6 +109,7 @@ export const PARTS_DATA = {
   },
   vtx: {
     label: 'VTX',
+    category: 'video',
     analog: {
       title: 'VTX — Аналог (5.8 ГГц)',
       desc: 'Мінімальна затримка й плавна втрата сигналу.',
@@ -120,6 +127,7 @@ export const PARTS_DATA = {
   },
   camera: {
     label: 'Камера',
+    category: 'video',
     analog: {
       title: 'Аналогова камера',
       desc: 'Сигнал CVBS, стабільна у сутінках.',
@@ -137,6 +145,7 @@ export const PARTS_DATA = {
   },
   antenna: {
     label: 'Антена',
+    category: 'video',
     analog: {
       title: 'Антена VTX (RHCP/LHCP)',
       desc: 'Кругова поляризація для чистого лінку.',
@@ -154,6 +163,7 @@ export const PARTS_DATA = {
   },
   lipo: {
     label: 'LiPo / Li-Ion 6S',
+    category: 'power',
     analog: {
       title: 'Акумулятор 6S (верхній монтаж)',
       desc: 'Кріпиться зверху на раму двома ременями.',
@@ -171,6 +181,7 @@ export const PARTS_DATA = {
   },
   capacitor: {
     label: 'Конденсатор',
+    category: 'elec',
     analog: {
       title: 'Low-ESR конденсатор',
       desc: 'Прибирає пульсації живлення та шум на відео.',
@@ -188,11 +199,22 @@ export const PARTS_DATA = {
   }
 };
 
+export const PART_CATEGORIES = [
+  { id: 'all', label: 'Усі' },
+  { id: 'power', label: 'Силова' },
+  { id: 'elec', label: 'Електроніка' },
+  { id: 'video', label: 'Відео' },
+  { id: 'frame', label: 'Рама' }
+];
+
 export const CHECKLIST_ITEMS = [
   { id: 'props_off', title: 'Пропелери зняті на столі', desc: 'Жодних тестів у Betaflight або арму з пропелерами в приміщенні.' },
   { id: 'smoke_stopper', title: 'Перевірка через Smoke Stopper', desc: 'Перше підключення батареї після пайки — тільки через запобіжник.' },
   { id: 'vtx_ant', title: 'Антена VTX прикручена', desc: 'Особливо критично для аналогового VTX; для цифри — охолодження.' },
   { id: 'polarity', title: 'Полярність LiPo і конденсатора', desc: 'Перевірено мультиметром, смужка мінуса на GND.' },
   { id: 'motors_dir', title: 'Напрямок моторів і пропів', desc: 'CW/CCW збігаються з картою в Betaflight.' },
-  { id: 'straps', title: 'Верхня LiPo і балансувальний хвіст', desc: 'Два ремені, роз’єм зафіксовано подалі від лопатей.' }
+  { id: 'straps', title: 'Верхня LiPo і балансувальний хвіст', desc: 'Два ремені, роз’єм зафіксовано подалі від лопатей.' },
+  { id: 'failsafe', title: 'Перевірено Failsafe', desc: 'При вимкненні апаратури мотори мають вимикатися або переходити в RTH.' },
+  { id: 'beeper', title: 'Біпер / пошуковий сигнал', desc: 'Працює з тумблера на випадок посадки у високу траву.' },
+  { id: 'gps_fix', title: 'GPS-фікс на вулиці (якщо є)', desc: 'Дочекайся достатньої кількості супутників перед далеким вильотом.' }
 ];
