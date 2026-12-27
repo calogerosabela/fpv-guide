@@ -152,7 +152,7 @@ export function createFlightSim(container, hudEl) {
 
     yawAngle += input.yaw * 0.045;
     const targetPitch = input.pitch * 0.45;
-    const targetRoll = -input.roll * 0.45;
+    const targetRoll = input.roll * 0.45;
 
     drone.rotation.order = 'YXZ';
     drone.rotation.y = yawAngle;
