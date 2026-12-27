@@ -3,33 +3,45 @@ import * as THREE from 'three';
 export function createFlightSim(container, hudEl) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x090f1d);
-  scene.fog = new THREE.FogExp2(0x090f1d, 0.03);
+  scene.fog = new THREE.FogExp2(0x090f1d, 0.025);
 
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 150);
+  const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 200);
   camera.position.set(0, 4.2, -9.5);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
-  dirLight.position.set(10, 16, 8);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
+  dirLight.position.set(12, 18, 10);
   scene.add(dirLight);
 
-  const grid = new THREE.GridHelper(60, 60, 0x1e3a5f, 0x111b2e);
+  const grid = new THREE.GridHelper(120, 120, 0x1e3a5f, 0x111b2e);
   grid.position.y = -1.6;
   scene.add(grid);
 
-  // Орієнтир — кільце для прольоту
-  const gate = new THREE.Mesh(
-    new THREE.TorusGeometry(2.4, 0.14, 14, 40),
-    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 })
-  );
-  gate.position.set(0, 1.8, 14);
-  scene.add(gate);
+  // Траса з кілець
+  const gateConfigs = [
+    { pos: [0, 1.8, 14], rotY: 0 },
+    { pos: [8, 2.8, 28], rotY: 0.45 },
+    { pos: [-4, 2.2, 44], rotY: -0.35 }
+  ];
+  const gateMatIdle = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 });
+  const gateMatDone = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.35 });
 
-  // Модель дрона для симулятора
+  const gates = gateConfigs.map((cfg, idx) => {
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.15, 14, 42), gateMatIdle.clone());
+    mesh.position.set(...cfg.pos);
+    mesh.rotation.y = cfg.rotY;
+    scene.add(mesh);
+    return { mesh, passed: false, index: idx };
+  });
+
+  let passedCount = 0;
+  let cameraMode = 'chase'; // 'chase' | 'fpv'
+
+  // Модель дрона
   const drone = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(1.6, 0.32, 2.8),
@@ -137,11 +149,27 @@ export function createFlightSim(container, hudEl) {
   }
   window.addEventListener('resize', resize);
 
+  function resetGates() {
+    passedCount = 0;
+    gates.forEach((g) => {
+      g.passed = false;
+      g.mesh.material.color.copy(gateMatIdle.color);
+    });
+  }
+
   function reset() {
     drone.position.set(0, 0, 0);
     drone.rotation.set(0, 0, 0);
     vel.set(0, 0, 0);
     yawAngle = 0;
+    resetGates();
+  }
+
+  function toggleCameraMode() {
+    cameraMode = cameraMode === 'chase' ? 'fpv' : 'chase';
+    camera.fov = cameraMode === 'fpv' ? 92 : 65;
+    camera.updateProjectionMatrix();
+    return cameraMode;
   }
 
   function update() {
@@ -168,20 +196,42 @@ export function createFlightSim(container, hudEl) {
     vel.multiplyScalar(0.92);
 
     drone.position.add(vel);
-    drone.position.y = THREE.MathUtils.clamp(drone.position.y, -0.5, 10);
 
-    const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(worldUp, yawAngle);
-    camera.position.lerp(drone.position.clone().add(camOffset), 0.08);
-    camera.lookAt(drone.position);
+    if (drone.position.y < -1.35) {
+      reset();
+    } else {
+      drone.position.y = Math.min(drone.position.y, 14);
+    }
+
+    // Перевірка прольоту крізь кільця
+    gates.forEach((g) => {
+      if (!g.passed && drone.position.distanceTo(g.mesh.position) < 2.2) {
+        g.passed = true;
+        passedCount += 1;
+        g.mesh.material.color.copy(gateMatDone.color);
+      }
+    });
+
+    if (cameraMode === 'fpv') {
+      const fpvOffset = new THREE.Vector3(0, 0.35, 1.35).applyAxisAngle(worldUp, yawAngle);
+      const lookTarget = drone.position.clone().add(fpvOffset).addScaledVector(forward, 10);
+      camera.position.copy(drone.position).add(fpvOffset);
+      camera.lookAt(lookTarget);
+    } else {
+      const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(worldUp, yawAngle);
+      camera.position.lerp(drone.position.clone().add(camOffset), 0.08);
+      camera.lookAt(drone.position);
+    }
 
     if (hudEl) {
       const alt = (drone.position.y + 1.6).toFixed(1);
       const thr = Math.round(Math.max(0, input.throttle) * 100);
-      hudEl.textContent = `Mode 2 · Висота: ${alt} м · Газ: ${thr}%`;
+      const camLabel = cameraMode === 'fpv' ? 'FPV' : 'Ззаду';
+      hudEl.textContent = `${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}`;
     }
 
     renderer.render(scene, camera);
   }
 
-  return { resize, update, reset };
+  return { resize, update, reset, toggleCameraMode };
 }
