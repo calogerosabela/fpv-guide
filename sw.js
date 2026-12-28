@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fpv-guide-v17';
+const CACHE_NAME = 'fpv-guide-v13';
 const ASSETS = [
   './',
   './index.html',
