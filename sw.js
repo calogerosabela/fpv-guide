@@ -1,5 +1,5 @@
-const CACHE_NAME = 'fpv-guide-v10';
-const CORE_ASSETS = [
+const CACHE_NAME = 'fpv-guide-v17';
+const ASSETS = [
   './',
   './index.html',
   './manifest.json',
@@ -7,61 +7,40 @@ const CORE_ASSETS = [
   './js/app.js',
   './js/parts-data.js',
   './js/scene-3d.js',
-  './js/sim-mode2.js'
+  './js/sim-mode2.js',
+  './js/settings.js'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
+      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
 
-  // Для власних файлів проєкту — спершу мережа, потім кеш (щоб не застрягали старі JS/CSS)
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  // Для зовнішніх модулів (Three.js CDN) — кеш з підтягуванням з мережі
   event.respondWith(
-    caches.match(event.request).then(
-      (cached) =>
-        cached ||
-        fetch(event.request).then((response) => {
-          if (response && response.ok) {
+    caches.match(event.request).then((cached) => {
+      const fetchPromise = fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200 && event.request.url.startsWith(self.location.origin)) {
             const copy = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
           return response;
         })
-    )
+        .catch(() => cached);
+
+      return cached || fetchPromise;
+    })
   );
 });
