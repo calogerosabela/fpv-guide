@@ -73,10 +73,29 @@ export function createFlightSim(container, hudEl) {
   });
   scene.add(drone);
 
+  // Реальний Mode 2: газ (0..1) тримається на позиції, yaw повертається до центру
   const input = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
   const vel = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
   let yawAngle = 0;
+
+  function applyDeadbandAndExpo(v, deadband = 0.06, expo = 0.35) {
+    const abs = Math.abs(v);
+    if (abs < deadband) return 0;
+    const norm = (abs - deadband) / (1 - deadband);
+    const curved = norm * (1 - expo) + norm * norm * norm * expo;
+    return Math.sign(v) * Math.min(1, curved);
+  }
+
+  function syncLeftKnobVisual() {
+    const base = document.getElementById('joy-left');
+    const knob = document.getElementById('knob-left');
+    if (!base || !knob) return;
+    const maxR = base.clientWidth * 0.36 || 36;
+    const dx = -input.yaw * maxR;
+    const dy = (1 - input.throttle * 2) * maxR;
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  }
 
   function setupJoystick(baseId, knobId, isLeft) {
     const base = document.getElementById(baseId);
@@ -96,28 +115,33 @@ export function createFlightSim(container, hudEl) {
         dx = (dx / dist) * maxR;
         dy = (dy / dist) * maxR;
       }
-      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
 
       const nx = dx / maxR;
-      const ny = -dy / maxR;
+      const ny = -dy / maxR; // -1 (низ) .. +1 (верх)
+
       if (isLeft) {
-        input.yaw = -nx;
-        input.throttle = ny;
+        // Газ у діапазоні 0..1 (тримається після відпускання)
+        input.throttle = THREE.MathUtils.clamp((ny + 1) * 0.5, 0, 1);
+        input.yaw = applyDeadbandAndExpo(-nx, 0.06, 0.35);
+        const visualDy = (1 - input.throttle * 2) * maxR;
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${visualDy}px))`;
       } else {
-        input.roll = nx;
-        input.pitch = ny;
+        input.roll = applyDeadbandAndExpo(nx, 0.05, 0.3);
+        input.pitch = applyDeadbandAndExpo(ny, 0.05, 0.3);
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       }
     }
 
     function resetStick() {
       activeId = null;
-      knob.style.transform = 'translate(-50%, -50%)';
       if (isLeft) {
+        // Yaw повертається в 0, газ залишається зафіксованим
         input.yaw = 0;
-        input.throttle = 0;
+        syncLeftKnobVisual();
       } else {
         input.roll = 0;
         input.pitch = 0;
+        knob.style.transform = 'translate(-50%, -50%)';
       }
     }
 
@@ -139,6 +163,7 @@ export function createFlightSim(container, hudEl) {
 
   setupJoystick('joy-left', 'knob-left', true);
   setupJoystick('joy-right', 'knob-right', false);
+  syncLeftKnobVisual();
 
   function resize() {
     const w = container.clientWidth || window.innerWidth;
@@ -146,6 +171,7 @@ export function createFlightSim(container, hudEl) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    syncLeftKnobVisual();
   }
   window.addEventListener('resize', resize);
 
@@ -162,6 +188,11 @@ export function createFlightSim(container, hudEl) {
     drone.rotation.set(0, 0, 0);
     vel.set(0, 0, 0);
     yawAngle = 0;
+    input.throttle = 0;
+    input.yaw = 0;
+    input.pitch = 0;
+    input.roll = 0;
+    syncLeftKnobVisual();
     resetGates();
   }
 
@@ -173,12 +204,13 @@ export function createFlightSim(container, hudEl) {
   }
 
   function update() {
-    const spin = 0.16 + Math.max(0, input.throttle) * 0.28;
+    const spin = 0.14 + input.throttle * 0.36;
     props.forEach((p, i) => {
       p.rotation.y += i % 2 === 0 ? spin : -spin;
     });
 
-    yawAngle += input.yaw * 0.045;
+    // Плавний yaw без різких ривків
+    yawAngle += input.yaw * 0.032;
     const targetPitch = input.pitch * 0.45;
     const targetRoll = input.roll * 0.45;
 
@@ -190,9 +222,13 @@ export function createFlightSim(container, hudEl) {
     const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(worldUp, yawAngle);
     const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
 
+    // Баланс підйомної сили: ~0.48 — утримання висоти, вище — набір, нижче — плавне зниження
+    const hoverThrottle = 0.48;
+    const climbForce = (input.throttle - hoverThrottle) * 0.022;
+
     vel.addScaledVector(forward, input.pitch * 0.014);
     vel.addScaledVector(right, input.roll * 0.014);
-    vel.y += input.throttle * 0.016;
+    vel.y += climbForce;
     vel.multiplyScalar(0.92);
 
     drone.position.add(vel);
@@ -225,7 +261,7 @@ export function createFlightSim(container, hudEl) {
 
     if (hudEl) {
       const alt = (drone.position.y + 1.6).toFixed(1);
-      const thr = Math.round(Math.max(0, input.throttle) * 100);
+      const thr = Math.round(input.throttle * 100);
       const camLabel = cameraMode === 'fpv' ? 'FPV' : 'Ззаду';
       hudEl.textContent = `${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}`;
     }
