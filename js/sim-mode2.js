@@ -73,20 +73,18 @@ export function createFlightSim(container, hudEl) {
   });
   scene.add(drone);
 
-  // Реальний Mode 2: газ (0..1) тримається на позиції, yaw повертається до центру
+  // Mode 2: газ (0..1) тримається на позиції, yaw повертається до центру
   const input = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
   const vel = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
-  let yawAngle = 0;
+  const localX = new THREE.Vector3(1, 0, 0);
+  const localZ = new THREE.Vector3(0, 0, 1);
+  const levelQuat = new THREE.Quaternion();
+  const levelEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  // Окремий контейнер для акро-обертання (щоб не конфліктував з pitch/roll стабілізацією)
-  const trick = {
-    active: null, // 'flip' | 'roll' | null
-    dir: 1,
-    total: Math.PI * 2,
-    remaining: 0,
-    speed: 0.18
-  };
+  let yawAngle = 0;
+  let pitchRate = 0;
+  let rollRate = 0;
 
   function applyDeadbandAndExpo(v, deadband = 0.06, expo = 0.35) {
     const abs = Math.abs(v);
@@ -134,8 +132,8 @@ export function createFlightSim(container, hudEl) {
         const visualDy = (1 - input.throttle * 2) * maxR;
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${visualDy}px))`;
       } else {
-        input.roll = applyDeadbandAndExpo(nx, 0.07, 0.55);
-        input.pitch = applyDeadbandAndExpo(ny, 0.07, 0.55);
+        input.roll = applyDeadbandAndExpo(nx, 0.06, 0.45);
+        input.pitch = applyDeadbandAndExpo(ny, 0.06, 0.45);
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       }
     }
@@ -192,41 +190,17 @@ export function createFlightSim(container, hudEl) {
 
   function reset() {
     drone.position.set(0, 0, 0);
-    drone.rotation.set(0, 0, 0);
+    drone.quaternion.identity();
     vel.set(0, 0, 0);
     yawAngle = 0;
-    trick.active = null;
-    trick.remaining = 0;
+    pitchRate = 0;
+    rollRate = 0;
     input.throttle = 0;
     input.yaw = 0;
     input.pitch = 0;
     input.roll = 0;
     syncLeftKnobVisual();
     resetGates();
-  }
-
-  function triggerFlip(dir = 1) {
-    trick.active = 'flip';
-    trick.dir = dir >= 0 ? 1 : -1;
-    trick.total = Math.PI * 2;
-    trick.remaining = Math.PI * 2;
-    if (drone.position.y < 1.2) {
-      drone.position.y = 1.6;
-    }
-    vel.y = Math.max(vel.y, 0.22);
-    return true;
-  }
-
-  function triggerRoll(dir = 1) {
-    trick.active = 'roll';
-    trick.dir = dir >= 0 ? 1 : -1;
-    trick.total = Math.PI * 2;
-    trick.remaining = Math.PI * 2;
-    if (drone.position.y < 1.2) {
-      drone.position.y = 1.6;
-    }
-    vel.y = Math.max(vel.y, 0.18);
-    return true;
   }
 
   function toggleCameraMode() {
@@ -242,65 +216,51 @@ export function createFlightSim(container, hudEl) {
       p.rotation.y += i % 2 === 0 ? spin : -spin;
     });
 
-    yawAngle += input.yaw * 0.032;
+    // Yaw (лівий стік по горизонталі)
+    yawAngle += input.yaw * 0.036;
 
-    const maxTilt = cameraMode === 'fpv' ? 0.38 : 0.45;
-    const targetPitch = input.pitch * maxTilt;
-    const targetRoll = input.roll * maxTilt;
+    // Правий стік: кутова швидкість для повних фліпів і бочок
+    const maxRate = 0.145;
+    const hasPitch = Math.abs(input.pitch) > 0.01;
+    const hasRoll = Math.abs(input.roll) > 0.01;
 
-    drone.rotation.order = 'YXZ';
-    drone.rotation.y = yawAngle;
+    const targetPitchRate = hasPitch ? input.pitch * maxRate : 0;
+    const targetRollRate = hasRoll ? input.roll * maxRate : 0;
+    pitchRate += (targetPitchRate - pitchRate) * 0.22;
+    rollRate += (targetRollRate - rollRate) * 0.22;
 
-    let trickDeg = 0;
-    if (trick.active) {
-      const step = Math.min(trick.speed, trick.remaining);
-      const done = trick.total - (trick.remaining - step);
-      trickDeg = Math.round(THREE.MathUtils.radToDeg(done));
-      const signedAngle = done * trick.dir;
+    // Базовий yaw-поворот у кватерніоні
+    levelEuler.set(0, yawAngle, 0, 'YXZ');
+    levelQuat.setFromEuler(levelEuler);
 
-      if (trick.active === 'flip') {
-        drone.rotation.x = signedAngle;
-        drone.rotation.z = 0;
-      } else {
-        drone.rotation.z = signedAngle;
-        drone.rotation.x = 0;
-      }
-
-      trick.remaining -= step;
-      if (trick.remaining <= 0.001) {
-        trick.active = null;
-        trick.remaining = 0;
-        drone.rotation.x = 0;
-        drone.rotation.z = 0;
-      }
+    if (hasPitch || hasRoll || Math.abs(pitchRate) > 0.004 || Math.abs(rollRate) > 0.004) {
+      drone.rotateOnAxis(localX, pitchRate);
+      drone.rotateOnAxis(localZ, rollRate);
+      // Легка корекція yaw-осі, щоб корпус не «з’їжджав» після бочок
+      const yawFix = new THREE.Quaternion().setFromAxisAngle(worldUp, input.yaw * 0.02);
+      drone.quaternion.premultiply(yawFix);
     } else {
-      const tiltLerp = (Math.abs(input.pitch) > 0.01 || Math.abs(input.roll) > 0.01) ? 0.16 : 0.22;
-      drone.rotation.x += (targetPitch - drone.rotation.x) * tiltLerp;
-      drone.rotation.z += (targetRoll - drone.rotation.z) * tiltLerp;
+      // Плавне повернення в горизонт після відпускання правого стіка
+      drone.quaternion.slerp(levelQuat, 0.08);
     }
 
     const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(worldUp, yawAngle);
     const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
 
     const hoverThrottle = 0.48;
-    const climbForce = trick.active ? 0.008 : (input.throttle - hoverThrottle) * 0.022;
+    const climbForce = (input.throttle - hoverThrottle) * 0.022;
 
-    const clampedPitch = THREE.MathUtils.clamp(drone.rotation.x, -maxTilt, maxTilt);
-    const clampedRoll = THREE.MathUtils.clamp(drone.rotation.z, -maxTilt, maxTilt);
-    const pitchAccel = (input.pitch * 0.65 + (clampedPitch / maxTilt) * 0.35) * 0.015;
-    const rollAccel = (input.roll * 0.65 + (clampedRoll / maxTilt) * 0.35) * 0.015;
-
-    vel.addScaledVector(forward, pitchAccel);
-    vel.addScaledVector(right, rollAccel);
+    vel.addScaledVector(forward, input.pitch * 0.016);
+    vel.addScaledVector(right, input.roll * 0.016);
     vel.y += climbForce;
-    vel.multiplyScalar(0.92);
+    vel.multiplyScalar(0.925);
 
     drone.position.add(vel);
 
     if (drone.position.y < -1.35) {
       reset();
     } else {
-      drone.position.y = Math.min(drone.position.y, 14);
+      drone.position.y = Math.min(drone.position.y, 18);
     }
 
     // Перевірка прольоту крізь кільця
@@ -313,10 +273,10 @@ export function createFlightSim(container, hudEl) {
     });
 
     if (cameraMode === 'fpv') {
-      const fpvOffset = new THREE.Vector3(0, 0.35, 1.35).applyAxisAngle(worldUp, yawAngle);
-      const lookTarget = drone.position.clone().add(fpvOffset).addScaledVector(forward, 10);
+      const fpvOffset = new THREE.Vector3(0, 0.35, 1.35).applyQuaternion(drone.quaternion);
+      const lookDir = new THREE.Vector3(0, 0, 1).applyQuaternion(drone.quaternion);
       camera.position.copy(drone.position).add(fpvOffset);
-      camera.lookAt(lookTarget);
+      camera.lookAt(camera.position.clone().addScaledVector(lookDir, 10));
     } else {
       const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(worldUp, yawAngle);
       camera.position.lerp(drone.position.clone().add(camOffset), 0.08);
@@ -327,17 +287,12 @@ export function createFlightSim(container, hudEl) {
       const alt = (drone.position.y + 1.6).toFixed(1);
       const thr = Math.round(input.throttle * 100);
       const camLabel = cameraMode === 'fpv' ? 'FPV' : 'Ззаду';
-      const trickLabel =
-        trick.active === 'flip'
-          ? ` · Фліп ${trickDeg}°`
-          : trick.active === 'roll'
-          ? ` · Бочка ${trickDeg}°`
-          : '';
-      hudEl.textContent = `${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}${trickLabel}`;
+      const acro = Math.abs(pitchRate) > 0.06 || Math.abs(rollRate) > 0.06 ? ' · ACRO' : '';
+      hudEl.textContent = `${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}${acro}`;
     }
 
     renderer.render(scene, camera);
   }
 
-  return { resize, update, reset, toggleCameraMode, triggerFlip, triggerRoll };
+  return { resize, update, reset, toggleCameraMode };
 }
