@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b1120" />
+  <meta name="theme-color" content="#090f1d" />
   <title>FPV 10" — 3D Гайд та Симулятор</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/app.css" />
@@ -17,8 +17,8 @@
           <h1 id="t-welcome-title" class="hero-title">FPV 10" Studio</h1>
           <p id="t-welcome-sub" class="hero-sub">3D-гайд по збірці, довідник деталей і симулятор польоту Mode 2.</p>
           <div class="hero-actions">
-            <button id="t-btn-fly" class="primary-btn" onclick="switchTab('fly')">Почати політ</button>
-            <button id="t-btn-guide" class="secondary-btn" onclick="switchTab('guide')">Відкрити 3D-гайд</button>
+            <button type="button" id="t-btn-fly" class="primary-btn" onclick="switchTab('fly')">Почати політ</button>
+            <button type="button" id="t-btn-guide" class="secondary-btn" onclick="switchTab('guide')">Відкрити 3D-гайд</button>
           </div>
         </div>
 
@@ -27,23 +27,23 @@
           <div class="setting-row">
             <span id="t-lbl-video">Відеосистема</span>
             <div class="seg-group">
-              <button class="seg-btn" data-setting="videoMode" data-val="analog" onclick="updateSetting('videoMode','analog')">Аналог</button>
-              <button class="seg-btn" data-setting="videoMode" data-val="digital" onclick="updateSetting('videoMode','digital')">Цифра</button>
+              <button type="button" class="seg-btn" data-setting="videoMode" data-val="analog" onclick="updateSetting('videoMode','analog')">Аналог</button>
+              <button type="button" class="seg-btn" data-setting="videoMode" data-val="digital" onclick="updateSetting('videoMode','digital')">Цифра</button>
             </div>
           </div>
           <div class="setting-row">
             <span id="t-lbl-flight">Режим польоту</span>
             <div class="seg-group">
-              <button class="seg-btn" data-setting="flightMode" data-val="acro" onclick="updateSetting('flightMode','acro')">ACRO</button>
-              <button class="seg-btn" data-setting="flightMode" data-val="angle" onclick="updateSetting('flightMode','angle')">ANGLE</button>
+              <button type="button" class="seg-btn" data-setting="flightMode" data-val="acro" onclick="updateSetting('flightMode','acro')">ACRO</button>
+              <button type="button" class="seg-btn" data-setting="flightMode" data-val="angle" onclick="updateSetting('flightMode','angle')">ANGLE</button>
             </div>
           </div>
           <div class="setting-row">
             <span id="t-lbl-preset">Стиль польоту (Rates)</span>
             <div class="seg-group">
-              <button class="seg-btn" data-setting="ratePreset" data-val="beginner" onclick="updateSetting('ratePreset','beginner')">Новачок</button>
-              <button class="seg-btn" data-setting="ratePreset" data-val="freestyle" onclick="updateSetting('ratePreset','freestyle')">Фрістайл</button>
-              <button class="seg-btn" data-setting="ratePreset" data-val="lr" onclick="updateSetting('ratePreset','lr')">10" LR</button>
+              <button type="button" class="seg-btn" data-setting="ratePreset" data-val="beginner" onclick="updateSetting('ratePreset','beginner')">Новачок</button>
+              <button type="button" class="seg-btn" data-setting="ratePreset" data-val="freestyle" onclick="updateSetting('ratePreset','freestyle')">Фрістайл</button>
+              <button type="button" class="seg-btn" data-setting="ratePreset" data-val="lr" onclick="updateSetting('ratePreset','lr')">10" LR</button>
             </div>
           </div>
         </div>
@@ -53,22 +53,22 @@
           <div class="setting-row">
             <span id="t-lbl-lang">Мова</span>
             <div class="seg-group">
-              <button class="seg-btn" data-setting="lang" data-val="uk" onclick="updateSetting('lang','uk')">UA</button>
-              <button class="seg-btn" data-setting="lang" data-val="en" onclick="updateSetting('lang','en')">EN</button>
+              <button type="button" class="seg-btn" data-setting="lang" data-val="uk" onclick="updateSetting('lang','uk')">UA</button>
+              <button type="button" class="seg-btn" data-setting="lang" data-val="en" onclick="updateSetting('lang','en')">EN</button>
             </div>
           </div>
           <div class="setting-row">
             <span id="t-lbl-theme">Тема</span>
             <div class="seg-group">
-              <button class="seg-btn" data-setting="theme" data-val="dark" onclick="updateSetting('theme','dark')">Темна</button>
-              <button class="seg-btn" data-setting="theme" data-val="light" onclick="updateSetting('theme','light')">Світла</button>
+              <button type="button" class="seg-btn" data-setting="theme" data-val="dark" onclick="updateSetting('theme','dark')">Темна</button>
+              <button type="button" class="seg-btn" data-setting="theme" data-val="light" onclick="updateSetting('theme','light')">Світла</button>
             </div>
           </div>
           <div class="setting-row">
             <span id="t-lbl-control">Керування</span>
             <div class="seg-group">
-              <button class="seg-btn" data-setting="controlMode" data-val="touch" onclick="updateSetting('controlMode','touch')">Екранні</button>
-              <button class="seg-btn" data-setting="controlMode" data-val="gamepad" onclick="updateSetting('controlMode','gamepad')">RC / Pad</button>
+              <button type="button" class="seg-btn" data-setting="controlMode" data-val="touch" onclick="updateSetting('controlMode','touch')">Екранні</button>
+              <button type="button" class="seg-btn" data-setting="controlMode" data-val="gamepad" onclick="updateSetting('controlMode','gamepad')">RC / Pad</button>
             </div>
           </div>
         </div>
@@ -81,13 +81,13 @@
     <div id="guide-canvas" class="canvas-box"></div>
     <div class="top-bar">
       <div class="mode-switch">
-        <button id="btn-analog" class="mode-btn active analog" onclick="setMode('analog')">Аналог</button>
-        <button id="btn-digital" class="mode-btn" onclick="setMode('digital')">Цифра</button>
+        <button type="button" id="btn-analog" class="mode-btn active analog" onclick="setMode('analog')">Аналог</button>
+        <button type="button" id="btn-digital" class="mode-btn" onclick="setMode('digital')">Цифра</button>
       </div>
       <div class="actions">
-        <button id="btn-wires" class="pill-btn" onclick="toggleWires()">Лінії: ВКЛ</button>
-        <button id="btn-explode" class="pill-btn" onclick="toggleExplode()">Розібрати</button>
-        <button class="pill-btn" onclick="resetCamera()">Скинути</button>
+        <button type="button" id="btn-wires" class="pill-btn" onclick="toggleWires()">Лінії: ВКЛ</button>
+        <button type="button" id="btn-explode" class="pill-btn" onclick="toggleExplode()">Розібрати</button>
+        <button type="button" class="pill-btn" onclick="resetCamera()">Скинути</button>
       </div>
     </div>
     <div class="mini-card">
@@ -120,9 +120,9 @@
     <div id="sim-hud" class="hud">ACRO · Ззаду · Висота: 1.6 м · Газ: 0% · Кільця: 0/3</div>
     <div class="top-bar" style="justify-content: flex-end;">
       <div class="actions">
-        <button id="btn-flight-mode" class="pill-btn" onclick="toggleFlightMode()">Режим: ACRO</button>
-        <button id="btn-cam-mode" class="pill-btn" onclick="toggleSimCamera()">Камера: Ззаду</button>
-        <button class="pill-btn" onclick="resetSim()">Скинути позицію</button>
+        <button type="button" id="btn-flight-mode" class="pill-btn" onclick="toggleFlightMode()">Режим: ACRO</button>
+        <button type="button" id="btn-cam-mode" class="pill-btn" onclick="toggleSimCamera()">Камера: Ззаду</button>
+        <button type="button" class="pill-btn" onclick="resetSim()">Скинути позицію</button>
       </div>
     </div>
     <div class="joy-overlay">
@@ -148,7 +148,7 @@
       <p class="page-sub">Прогрес зберігається локально на пристрої.</p>
       <div class="check-actions">
         <span id="check-progress" class="check-progress">Виконано: 0 / 9</span>
-        <button class="pill-btn" onclick="resetChecklist()">Скинути</button>
+        <button type="button" class="pill-btn" onclick="resetChecklist()">Скинути</button>
       </div>
       <div id="checklist-list"></div>
     </div>
@@ -156,30 +156,143 @@
 
   <!-- Нижня навігація -->
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">
+    <button type="button" class="nav-btn active" data-tab="home" onclick="switchTab('home')">
       <span class="ico">🏠</span>
       <span id="t-nav-home">Головна</span>
     </button>
-    <button class="nav-btn" data-tab="guide" onclick="switchTab('guide')">
+    <button type="button" class="nav-btn" data-tab="guide" onclick="switchTab('guide')">
       <span class="ico">🛸</span>
       <span>3D</span>
     </button>
-    <button class="nav-btn" data-tab="parts" onclick="switchTab('parts')">
+    <button type="button" class="nav-btn" data-tab="parts" onclick="switchTab('parts')">
       <span class="ico">📘</span>
       <span>Деталі</span>
     </button>
-    <button class="nav-btn" data-tab="fly" onclick="switchTab('fly')">
+    <button type="button" class="nav-btn" data-tab="fly" onclick="switchTab('fly')">
       <span class="ico">🎮</span>
       <span>Політ</span>
     </button>
-    <button class="nav-btn" data-tab="check" onclick="switchTab('check')">
+    <button type="button" class="nav-btn" data-tab="check" onclick="switchTab('check')">
       <span class="ico">✅</span>
       <span>Чек-лист</span>
     </button>
   </nav>
 
+  <script>
+    (function () {
+      const KEY = 'fpv_settings_v1';
+      const defaults = {
+        lang: 'uk',
+        theme: 'dark',
+        videoMode: 'analog',
+        flightMode: 'acro',
+        ratePreset: 'freestyle',
+        controlMode: 'touch'
+      };
+      let state = Object.assign({}, defaults);
+      try {
+        Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}'));
+      } catch (_) {}
+
+      const texts = {
+        uk: {
+          title: 'FPV 10" Studio',
+          sub: '3D-гайд по збірці, довідник деталей і симулятор польоту Mode 2.',
+          fly: 'Почати політ',
+          guide: 'Відкрити 3D-гайд',
+          secMode: 'Режим відео та польоту',
+          secPrefs: 'Інтерфейс та керування',
+          video: 'Відеосистема',
+          flight: 'Режим польоту',
+          preset: 'Стиль польоту (Rates)',
+          lang: 'Мова',
+          theme: 'Тема',
+          control: 'Керування',
+          home: 'Головна'
+        },
+        en: {
+          title: 'FPV 10" Studio',
+          sub: '3D build guide, parts reference, and Mode 2 flight simulator.',
+          fly: 'Start Flying',
+          guide: 'Open 3D Guide',
+          secMode: 'Video & Flight Mode',
+          secPrefs: 'Interface & Controls',
+          video: 'Video System',
+          flight: 'Flight Mode',
+          preset: 'Flight Preset (Rates)',
+          lang: 'Language',
+          theme: 'Theme',
+          control: 'Input',
+          home: 'Home'
+        }
+      };
+
+      function applyFallbackUI() {
+        document.documentElement.setAttribute('data-theme', state.theme || 'dark');
+        const isDigital = state.videoMode === 'digital';
+        document.documentElement.style.setProperty('--accent', isDigital ? '#38bdf8' : '#f59e0b');
+
+        const t = texts[state.lang] || texts.uk;
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        set('t-welcome-title', t.title);
+        set('t-welcome-sub', t.sub);
+        set('t-btn-fly', t.fly);
+        set('t-btn-guide', t.guide);
+        set('t-sec-mode', t.secMode);
+        set('t-sec-prefs', t.secPrefs);
+        set('t-lbl-video', t.video);
+        set('t-lbl-flight', t.flight);
+        set('t-lbl-preset', t.preset);
+        set('t-lbl-lang', t.lang);
+        set('t-lbl-theme', t.theme);
+        set('t-lbl-control', t.control);
+        set('t-nav-home', t.home);
+
+        document.querySelectorAll('.seg-btn[data-setting]').forEach((b) => {
+          b.classList.toggle('active', state[b.dataset.setting] === b.dataset.val);
+        });
+      }
+
+      if (typeof window.switchTab !== 'function') {
+        window.switchTab = function (tab) {
+          document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.dataset.page === tab));
+          document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+          window.dispatchEvent(new CustomEvent('fpv:tab', { detail: tab }));
+        };
+      }
+
+      if (typeof window.updateSetting !== 'function') {
+        window.updateSetting = function (key, val) {
+          state[key] = val;
+          try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {}
+          applyFallbackUI();
+          window.dispatchEvent(new CustomEvent('fpv:setting', { detail: { key, val, state } }));
+        };
+      }
+
+      if (typeof window.setMode !== 'function') {
+        window.setMode = function (mode) {
+          window.updateSetting('videoMode', mode);
+        };
+      }
+
+      applyFallbackUI();
+    })();
+  </script>
+
   <script type="importmap">
     {
       "imports": {
         "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="./js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
