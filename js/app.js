@@ -1,9 +1,11 @@
 import { PARTS_DATA, PART_CATEGORIES, CHECKLIST_ITEMS } from './parts-data.js';
 import { createDroneScene } from './scene-3d.js';
 import { createFlightSim } from './sim-mode2.js';
+import { loadSettings, saveSettings, applyTheme, I18N } from './settings.js';
 
-let currentMode = 'analog';
-let activeTab = 'guide';
+let settings = loadSettings();
+let currentMode = settings.videoMode || 'analog';
+let activeTab = 'home';
 let selectedPartId = null;
 let partCategory = 'all';
 let partQuery = '';
@@ -114,6 +116,50 @@ function renderChecklist() {
   updateCheckProgress(saved);
 }
 
+function applyAllSettings() {
+  applyTheme(settings.theme);
+  const t = I18N[settings.lang] || I18N.uk;
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setText('t-welcome-title', t.welcomeTitle);
+  setText('t-welcome-sub', t.welcomeSub);
+  setText('t-btn-fly', t.btnStartFly);
+  setText('t-btn-guide', t.btnOpenGuide);
+  setText('t-sec-mode', t.secMode);
+  setText('t-sec-prefs', t.secPrefs);
+  setText('t-lbl-lang', t.lblLang);
+  setText('t-lbl-theme', t.lblTheme);
+  setText('t-lbl-preset', t.lblPreset);
+  setText('t-lbl-control', t.lblControl);
+  setText('t-nav-home', t.navHome);
+
+  document.querySelectorAll('.seg-btn[data-setting]').forEach((btn) => {
+    const key = btn.dataset.setting;
+    const val = btn.dataset.val;
+    btn.classList.toggle('active', settings[key] === val);
+  });
+
+  const flightBtn = document.getElementById('btn-flight-mode');
+  if (flightBtn) {
+    flightBtn.textContent = settings.flightMode === 'angle' ? 'Режим: ANGLE' : 'Режим: ACRO';
+  }
+
+  window.setMode(settings.videoMode || 'analog');
+}
+
+window.updateSetting = (key, val) => {
+  settings[key] = val;
+  saveSettings(settings);
+  if (key === 'flightMode' && typeof flightSim.toggleFlightMode === 'function') {
+    flightSim.toggleFlightMode();
+  }
+  applyAllSettings();
+};
+
 window.onSearchParts = (val) => {
   partQuery = val || '';
   renderPartsList();
@@ -126,6 +172,8 @@ window.resetChecklist = () => {
 
 window.setMode = (mode) => {
   currentMode = mode;
+  settings.videoMode = mode;
+  saveSettings(settings);
   const isDigital = mode === 'digital';
   document.documentElement.style.setProperty('--accent', isDigital ? '#38bdf8' : '#f59e0b');
   document.getElementById('btn-analog').className = `mode-btn ${!isDigital ? 'active analog' : ''}`;
@@ -164,8 +212,11 @@ window.toggleSimCamera = () => {
 
 window.toggleFlightMode = () => {
   const mode = flightSim.toggleFlightMode();
+  settings.flightMode = mode;
+  saveSettings(settings);
   const btn = document.getElementById('btn-flight-mode');
-  if (btn) btn.textContent = mode === 'acro' ? 'Режим: ACRO' : 'Режим: ANGLE';
+  if (btn) btn.textContent = mode === 'angle' ? 'Режим: ANGLE' : 'Режим: ACRO';
+  applyAllSettings();
 };
 
 window.switchTab = (tab) => {
@@ -187,6 +238,7 @@ renderMiniCard(null);
 renderFilters();
 renderPartsList();
 renderChecklist();
+applyAllSettings();
 droneScene.resize();
 flightSim.resize();
 loop();
