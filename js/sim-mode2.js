@@ -21,6 +21,15 @@ export function createFlightSim(container, hudEl) {
   grid.position.y = -1.6;
   scene.add(grid);
 
+  // Орієнтири на полі (маркери країв траси)
+  const pylonGeo = new THREE.CylinderGeometry(0.18, 0.25, 4.5, 10);
+  const pylonMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, roughness: 0.4 });
+  [[-16, 0.65, 14], [16, 0.65, 14], [-16, 0.65, 44], [16, 0.65, 44]].forEach(([x, y, z]) => {
+    const p = new THREE.Mesh(pylonGeo, pylonMat);
+    p.position.set(x, y, z);
+    scene.add(p);
+  });
+
   // Траса з кілець
   const gateConfigs = [
     { pos: [0, 2.0, 14], rotY: 0 },
@@ -41,13 +50,12 @@ export function createFlightSim(container, hudEl) {
   let passedCount = 0;
   let cameraMode = 'chase'; // 'chase' | 'fpv'
   let flightMode = 'acro';  // 'acro' | 'angle'
+  let crashFlashTimer = 0;
 
   // Модель дрона
   const drone = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(1.6, 0.32, 2.8),
-    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 })
-  );
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.32, 2.8), bodyMat);
   const nose = new THREE.Mesh(
     new THREE.BoxGeometry(0.7, 0.22, 0.6),
     new THREE.MeshStandardMaterial({ color: 0x22c55e })
@@ -74,12 +82,35 @@ export function createFlightSim(container, hudEl) {
   });
   scene.add(drone);
 
+  // Світловий слід (trail) за дроном
+  const trailMax = 64;
+  const trailPoints = [];
+  const trailGeo = new THREE.BufferGeometry();
+  const trailPositions = new Float32Array(trailMax * 3);
+  trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+  const trailMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 });
+  const trailLine = new THREE.Line(trailGeo, trailMat);
+  scene.add(trailLine);
+
+  function pushTrailPoint(pos) {
+    trailPoints.push(pos.clone());
+    if (trailPoints.length > trailMax) trailPoints.shift();
+    const arr = trailGeo.getAttribute('position').array;
+    for (let i = 0; i < trailMax; i++) {
+      const pt = trailPoints[Math.min(i, trailPoints.length - 1)] || pos;
+      arr[i * 3] = pt.x;
+      arr[i * 3 + 1] = pt.y;
+      arr[i * 3 + 2] = pt.z;
+    }
+    trailGeo.getAttribute('position').needsUpdate = true;
+    trailGeo.setDrawRange(0, trailPoints.length);
+  }
+
   // Mode 2 стан
   const input = { throttle: 0.5, yaw: 0, pitch: 0, roll: 0 };
   const vel = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
 
-  // Окремі кути орієнтації без gimbal-конфліктів у керуванні
   let yaw = 0;
   let pitch = 0;
   let roll = 0;
@@ -198,6 +229,8 @@ export function createFlightSim(container, hudEl) {
     input.yaw = 0;
     input.pitch = 0;
     input.roll = 0;
+    trailPoints.length = 0;
+    trailGeo.setDrawRange(0, 0);
     syncLeftKnobVisual();
     resetGates();
   }
@@ -211,6 +244,7 @@ export function createFlightSim(container, hudEl) {
 
   function toggleFlightMode() {
     flightMode = flightMode === 'acro' ? 'angle' : 'acro';
+    trailMat.color.setHex(flightMode === 'acro' ? 0x38bdf8 : 0xf59e0b);
     return flightMode;
   }
 
@@ -219,16 +253,13 @@ export function createFlightSim(container, hudEl) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
-    // Пропелери
     const spin = (10 + input.throttle * 38) * dt;
     props.forEach((p, i) => {
       p.rotation.y += i % 2 === 0 ? spin : -spin;
     });
 
-    // Yaw (лівий стік вліво/вправо)
     yaw += input.yaw * 2.6 * dt;
 
-    // Правий стік: реальні 360° фліпи й бочки в ACRO або автогоризонт у ANGLE
     if (flightMode === 'acro') {
       pitch += input.pitch * 5.8 * dt;
       roll += input.roll * 5.8 * dt;
@@ -244,11 +275,9 @@ export function createFlightSim(container, hudEl) {
     drone.rotation.x = pitch;
     drone.rotation.z = roll;
 
-    // Напрямки руху відносно курсу (yaw)
     const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(worldUp, yaw);
     const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
 
-    // Компенсація висоти під час перевороту, щоб трюки не «вбивали» дрон об землю
     const invertedFactor = Math.cos(pitch) * Math.cos(roll);
     const hoverSupport = invertedFactor < 0 ? 5.5 : 0;
     const verticalAccel = (input.throttle - 0.5) * 24 + hoverSupport;
@@ -257,17 +286,35 @@ export function createFlightSim(container, hudEl) {
     vel.addScaledVector(right, input.roll * 13 * dt);
     vel.y += verticalAccel * dt;
 
-    // Легкий опір повітря
     const damping = Math.exp(-2.2 * dt);
     vel.multiplyScalar(damping);
 
     drone.position.addScaledVector(vel, dt);
 
+    // Підсвічування при ударі об землю + м'який відскок/скидання
+    if (crashFlashTimer > 0) {
+      crashFlashTimer -= dt;
+      bodyMat.emissive.setHex(0x7f1d1d);
+    } else {
+      bodyMat.emissive.setHex(0x000000);
+    }
+
     if (drone.position.y < -1.35) {
-      reset();
+      const impactSpeed = Math.abs(vel.y);
+      if (impactSpeed > 6.5) {
+        crashFlashTimer = 0.45;
+        drone.position.y = -1.25;
+        vel.set(vel.x * 0.3, 3.2, vel.z * 0.3);
+        pitch *= 0.2;
+        roll *= 0.2;
+      } else {
+        reset();
+      }
     } else {
       drone.position.y = Math.min(drone.position.y, 26);
     }
+
+    pushTrailPoint(drone.position);
 
     // Перевірка прольоту крізь кільця
     gates.forEach((g) => {
@@ -294,7 +341,8 @@ export function createFlightSim(container, hudEl) {
       const alt = (drone.position.y + 1.6).toFixed(1);
       const thr = Math.round(input.throttle * 100);
       const camLabel = cameraMode === 'fpv' ? 'FPV' : 'Ззаду';
-      hudEl.textContent = `${flightMode.toUpperCase()} · ${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}`;
+      const crashLabel = crashFlashTimer > 0 ? ' · УДАР' : '';
+      hudEl.textContent = `${flightMode.toUpperCase()} · ${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}${crashLabel}`;
     }
 
     renderer.render(scene, camera);
