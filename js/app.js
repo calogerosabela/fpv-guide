@@ -162,12 +162,10 @@ window.toggleSimCamera = () => {
   if (btn) btn.textContent = mode === 'fpv' ? 'Камера: FPV' : 'Камера: Ззаду';
 };
 
-window.doFlip = (dir = 1) => {
-  flightSim.triggerFlip(dir);
-};
-
-window.doRoll = (dir = 1) => {
-  flightSim.triggerRoll(dir);
+window.toggleFlightMode = () => {
+  const mode = flightSim.toggleFlightMode();
+  const btn = document.getElementById('btn-flight-mode');
+  if (btn) btn.textContent = mode === 'acro' ? 'Режим: ACRO' : 'Режим: ANGLE';
 };
 
 window.switchTab = (tab) => {
