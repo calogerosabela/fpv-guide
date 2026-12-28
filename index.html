@@ -9,8 +9,75 @@
   <link rel="stylesheet" href="./css/app.css" />
 </head>
 <body>
+  <!-- Сторінка 0: Вітальна -->
+  <section class="page active" data-page="home">
+    <div class="page-scroll">
+      <div class="welcome-wrap">
+        <div class="hero-card">
+          <h1 id="t-welcome-title" class="hero-title">FPV 10" Studio</h1>
+          <p id="t-welcome-sub" class="hero-sub">3D-гайд по збірці, довідник деталей і симулятор польоту Mode 2.</p>
+          <div class="hero-actions">
+            <button id="t-btn-fly" class="primary-btn" onclick="switchTab('fly')">Почати політ</button>
+            <button id="t-btn-guide" class="secondary-btn" onclick="switchTab('guide')">Відкрити 3D-гайд</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3 id="t-sec-mode">Режим відео та польоту</h3>
+          <div class="setting-row">
+            <span id="t-lbl-video">Відеосистема</span>
+            <div class="seg-group">
+              <button class="seg-btn" data-setting="videoMode" data-val="analog" onclick="updateSetting('videoMode','analog')">Аналог</button>
+              <button class="seg-btn" data-setting="videoMode" data-val="digital" onclick="updateSetting('videoMode','digital')">Цифра</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span id="t-lbl-flight">Режим польоту</span>
+            <div class="seg-group">
+              <button class="seg-btn" data-setting="flightMode" data-val="acro" onclick="updateSetting('flightMode','acro')">ACRO</button>
+              <button class="seg-btn" data-setting="flightMode" data-val="angle" onclick="updateSetting('flightMode','angle')">ANGLE</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span id="t-lbl-preset">Стиль польоту (Rates)</span>
+            <div class="seg-group">
+              <button class="seg-btn" data-setting="ratePreset" data-val="beginner" onclick="updateSetting('ratePreset','beginner')">Новачок</button>
+              <button class="seg-btn" data-setting="ratePreset" data-val="freestyle" onclick="updateSetting('ratePreset','freestyle')">Фрістайл</button>
+              <button class="seg-btn" data-setting="ratePreset" data-val="lr" onclick="updateSetting('ratePreset','lr')">10" LR</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3 id="t-sec-prefs">Інтерфейс та керування</h3>
+          <div class="setting-row">
+            <span id="t-lbl-lang">Мова</span>
+            <div class="seg-group">
+              <button class="seg-btn" data-setting="lang" data-val="uk" onclick="updateSetting('lang','uk')">UA</button>
+              <button class="seg-btn" data-setting="lang" data-val="en" onclick="updateSetting('lang','en')">EN</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span id="t-lbl-theme">Тема</span>
+            <div class="seg-group">
+              <button class="seg-btn" data-setting="theme" data-val="dark" onclick="updateSetting('theme','dark')">Темна</button>
+              <button class="seg-btn" data-setting="theme" data-val="light" onclick="updateSetting('theme','light')">Світла</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span id="t-lbl-control">Керування</span>
+            <div class="seg-group">
+              <button class="seg-btn" data-setting="controlMode" data-val="touch" onclick="updateSetting('controlMode','touch')">Екранні</button>
+              <button class="seg-btn" data-setting="controlMode" data-val="gamepad" onclick="updateSetting('controlMode','gamepad')">RC / Pad</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Сторінка 1: 3D Гайд -->
-  <section class="page active" data-page="guide">
+  <section class="page" data-page="guide">
     <div id="guide-canvas" class="canvas-box"></div>
     <div class="top-bar">
       <div class="mode-switch">
@@ -50,7 +117,7 @@
   <!-- Сторінка 3: Симулятор польоту (Mode 2) -->
   <section class="page" data-page="fly">
     <div id="sim-canvas" class="canvas-box"></div>
-    <div id="sim-hud" class="hud">ACRO · Ззаду · Висота: 2.8 м · Газ: 50% · Кільця: 0/3</div>
+    <div id="sim-hud" class="hud">ACRO · Ззаду · Висота: 1.6 м · Газ: 0% · Кільця: 0/3</div>
     <div class="top-bar" style="justify-content: flex-end;">
       <div class="actions">
         <button id="btn-flight-mode" class="pill-btn" onclick="toggleFlightMode()">Режим: ACRO</button>
@@ -89,7 +156,11 @@
 
   <!-- Нижня навігація -->
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-tab="guide" onclick="switchTab('guide')">
+    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">
+      <span class="ico">🏠</span>
+      <span id="t-nav-home">Головна</span>
+    </button>
+    <button class="nav-btn" data-tab="guide" onclick="switchTab('guide')">
       <span class="ico">🛸</span>
       <span>3D</span>
     </button>
@@ -111,15 +182,4 @@
     {
       "imports": {
         "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
-  <script type="module" src="./js/app.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
-  </script>
-</body>
-</html>
+        "
