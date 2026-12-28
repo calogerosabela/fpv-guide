@@ -25,12 +25,12 @@ function renderMiniCard(partId) {
   const descEl = document.getElementById('mini-desc');
   if (!partId || !PARTS_DATA[partId]) {
     titleEl.textContent = currentMode === 'digital' ? '10" FPV (Цифра)' : '10" FPV (Аналог)';
-    descEl.textContent = 'Натисни на деталь у 3D-сцені, щоб побачити її роль.';
+    descEl.textContent = 'Натисни на деталь у 3D-сцені, щоб побачити її роль і зв’язки.';
     return;
   }
   const info = PARTS_DATA[partId][currentMode];
   titleEl.textContent = info.title;
-  descEl.textContent = info.desc;
+  descEl.textContent = `${info.desc} · ${info.pinout}`;
 }
 
 function renderFilters() {
@@ -142,6 +142,12 @@ window.toggleExplode = () => {
   document.getElementById('btn-explode').textContent = isExploded ? 'Зібрати' : 'Розібрати';
 };
 
+window.toggleWires = () => {
+  const shown = droneScene.toggleWires();
+  const btn = document.getElementById('btn-wires');
+  if (btn) btn.textContent = shown ? 'Лінії: ВКЛ' : 'Лінії: ВИКЛ';
+};
+
 window.resetCamera = () => {
   droneScene.resetCamera();
 };
@@ -154,6 +160,14 @@ window.toggleSimCamera = () => {
   const mode = flightSim.toggleCameraMode();
   const btn = document.getElementById('btn-cam-mode');
   if (btn) btn.textContent = mode === 'fpv' ? 'Камера: FPV' : 'Камера: Ззаду';
+};
+
+window.doFlip = (dir = 1) => {
+  flightSim.triggerFlip(dir);
+};
+
+window.doRoll = (dir = 1) => {
+  flightSim.triggerRoll(dir);
 };
 
 window.switchTab = (tab) => {
