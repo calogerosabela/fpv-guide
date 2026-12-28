@@ -1,7 +1,71 @@
 import { PARTS_DATA, PART_CATEGORIES, CHECKLIST_ITEMS } from './parts-data.js';
 import { createDroneScene } from './scene-3d.js';
 import { createFlightSim } from './sim-mode2.js';
-import { loadSettings, saveSettings, applyTheme, I18N } from './settings.js';
+
+const SETTINGS_KEY = 'fpv_settings_v1';
+const CHECKLIST_KEY = 'fpv_checklist_v1';
+
+const DEFAULT_SETTINGS = {
+  lang: 'uk',
+  theme: 'dark',
+  videoMode: 'analog',
+  flightMode: 'acro',
+  ratePreset: 'freestyle',
+  controlMode: 'touch'
+};
+
+const I18N = {
+  uk: {
+    welcomeTitle: 'FPV 10" Studio',
+    welcomeSub: '3D-гайд по збірці, довідник деталей і симулятор польоту Mode 2.',
+    btnStartFly: 'Почати політ',
+    btnOpenGuide: 'Відкрити 3D-гайд',
+    secMode: 'Режим відео та польоту',
+    secPrefs: 'Інтерфейс та керування',
+    lblVideo: 'Відеосистема',
+    lblFlight: 'Режим польоту',
+    lblPreset: 'Стиль польоту (Rates)',
+    lblLang: 'Мова',
+    lblTheme: 'Тема',
+    lblControl: 'Керування',
+    navHome: 'Головна'
+  },
+  en: {
+    welcomeTitle: 'FPV 10" Studio',
+    welcomeSub: '3D build guide, parts reference, and Mode 2 flight simulator.',
+    btnStartFly: 'Start Flying',
+    btnOpenGuide: 'Open 3D Guide',
+    secMode: 'Video & Flight Mode',
+    secPrefs: 'Interface & Controls',
+    lblVideo: 'Video System',
+    lblFlight: 'Flight Mode',
+    lblPreset: 'Flight Preset (Rates)',
+    lblLang: 'Language',
+    lblTheme: 'Theme',
+    lblControl: 'Input',
+    navHome: 'Home'
+  }
+};
+
+function loadSettings() {
+  try {
+    return { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}) };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function saveSettings(s) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {}
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#f1f5f9' : '#0b1120');
+}
 
 let settings = loadSettings();
 let currentMode = settings.videoMode || 'analog';
@@ -10,22 +74,44 @@ let selectedPartId = null;
 let partCategory = 'all';
 let partQuery = '';
 
+// Базові обробники одразу, щоб UI не "мертвів" навіть при проблемах 3D/симулятора
+window.switchTab = (tab) => {
+  activeTab = tab;
+  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('active', p.dataset.page === tab));
+  document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+
+  if (tab === 'guide' && droneScene?.resize) droneScene.resize();
+  if (tab === 'fly' && flightSim?.resize) flightSim.resize();
+};
+
 const guideContainer = document.getElementById('guide-canvas');
 const simContainer = document.getElementById('sim-canvas');
 const hudEl = document.getElementById('sim-hud');
 
-const droneScene = createDroneScene(guideContainer, (partId) => {
-  selectedPartId = partId;
-  droneScene.highlightPart(partId);
-  renderMiniCard(partId);
-});
+let droneScene = null;
+let flightSim = null;
 
-const flightSim = createFlightSim(simContainer, hudEl);
+try {
+  droneScene = createDroneScene(guideContainer, (partId) => {
+    selectedPartId = partId;
+    droneScene.highlightPart(partId);
+    renderMiniCard(partId);
+  });
+} catch (err) {
+  console.warn('3D scene init error:', err);
+}
+
+try {
+  flightSim = createFlightSim(simContainer, hudEl);
+} catch (err) {
+  console.warn('Flight sim init error:', err);
+}
 
 function renderMiniCard(partId) {
   const titleEl = document.getElementById('mini-title');
   const descEl = document.getElementById('mini-desc');
-  if (!partId || !PARTS_DATA[partId]) {
+  if (!titleEl || !descEl) return;
+  if (!partId || !PARTS_DATA?.[partId]) {
     titleEl.textContent = currentMode === 'digital' ? '10" FPV (Цифра)' : '10" FPV (Аналог)';
     descEl.textContent = 'Натисни на деталь у 3D-сцені, щоб побачити її роль і зв’язки.';
     return;
@@ -37,7 +123,7 @@ function renderMiniCard(partId) {
 
 function renderFilters() {
   const row = document.getElementById('parts-filters');
-  if (!row) return;
+  if (!row || !PART_CATEGORIES) return;
   row.innerHTML = '';
   PART_CATEGORIES.forEach((cat) => {
     const btn = document.createElement('button');
@@ -54,6 +140,7 @@ function renderFilters() {
 
 function renderPartsList() {
   const listEl = document.getElementById('parts-list');
+  if (!listEl || !PARTS_DATA) return;
   listEl.innerHTML = '';
   const q = partQuery.trim().toLowerCase();
 
@@ -82,17 +169,21 @@ function renderPartsList() {
 
 function updateCheckProgress(saved) {
   const el = document.getElementById('check-progress');
-  if (!el) return;
+  if (!el || !CHECKLIST_ITEMS) return;
   const done = CHECKLIST_ITEMS.filter((item) => Boolean(saved[item.id])).length;
   el.textContent = `Виконано: ${done} / ${CHECKLIST_ITEMS.length}`;
 }
 
 function renderChecklist() {
   const listEl = document.getElementById('checklist-list');
-  const saved = JSON.parse(localStorage.getItem('fpv_checklist_v1') || '{}');
+  if (!listEl || !CHECKLIST_ITEMS) return;
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(CHECKLIST_KEY) || '{}');
+  } catch {}
   listEl.innerHTML = '';
 
-  CHECKLIST_ITEMS.forEach(item => {
+  CHECKLIST_ITEMS.forEach((item) => {
     const checked = Boolean(saved[item.id]);
     const label = document.createElement('label');
     label.className = `check-item ${checked ? 'done' : ''}`;
@@ -106,7 +197,7 @@ function renderChecklist() {
     const input = label.querySelector('input');
     input.addEventListener('change', () => {
       saved[item.id] = input.checked;
-      localStorage.setItem('fpv_checklist_v1', JSON.stringify(saved));
+      localStorage.setItem(CHECKLIST_KEY, JSON.stringify(saved));
       label.classList.toggle('done', input.checked);
       updateCheckProgress(saved);
     });
@@ -131,16 +222,16 @@ function applyAllSettings() {
   setText('t-btn-guide', t.btnOpenGuide);
   setText('t-sec-mode', t.secMode);
   setText('t-sec-prefs', t.secPrefs);
+  setText('t-lbl-video', t.lblVideo);
+  setText('t-lbl-flight', t.lblFlight);
+  setText('t-lbl-preset', t.lblPreset);
   setText('t-lbl-lang', t.lblLang);
   setText('t-lbl-theme', t.lblTheme);
-  setText('t-lbl-preset', t.lblPreset);
   setText('t-lbl-control', t.lblControl);
   setText('t-nav-home', t.navHome);
 
   document.querySelectorAll('.seg-btn[data-setting]').forEach((btn) => {
-    const key = btn.dataset.setting;
-    const val = btn.dataset.val;
-    btn.classList.toggle('active', settings[key] === val);
+    btn.classList.toggle('active', settings[btn.dataset.setting] === btn.dataset.val);
   });
 
   const flightBtn = document.getElementById('btn-flight-mode');
@@ -148,14 +239,28 @@ function applyAllSettings() {
     flightBtn.textContent = settings.flightMode === 'angle' ? 'Режим: ANGLE' : 'Режим: ACRO';
   }
 
-  window.setMode(settings.videoMode || 'analog');
+  const isDigital = settings.videoMode === 'digital';
+  currentMode = isDigital ? 'digital' : 'analog';
+  document.documentElement.style.setProperty('--accent', isDigital ? '#38bdf8' : '#f59e0b');
+  const analogBtn = document.getElementById('btn-analog');
+  const digitalBtn = document.getElementById('btn-digital');
+  if (analogBtn) analogBtn.className = `mode-btn ${!isDigital ? 'active analog' : ''}`;
+  if (digitalBtn) digitalBtn.className = `mode-btn ${isDigital ? 'active digital' : ''}`;
+
+  if (droneScene?.setMode) droneScene.setMode(currentMode);
+  renderMiniCard(selectedPartId);
+  renderFilters();
+  renderPartsList();
 }
 
 window.updateSetting = (key, val) => {
   settings[key] = val;
   saveSettings(settings);
-  if (key === 'flightMode' && typeof flightSim.toggleFlightMode === 'function') {
-    flightSim.toggleFlightMode();
+
+  if (key === 'flightMode' && flightSim?.toggleFlightMode) {
+    // Синхронізуємо стан симулятора без зайвих перемикань
+    const current = flightSim.toggleFlightMode();
+    if (current !== val) flightSim.toggleFlightMode();
   }
   applyAllSettings();
 };
@@ -166,79 +271,55 @@ window.onSearchParts = (val) => {
 };
 
 window.resetChecklist = () => {
-  localStorage.removeItem('fpv_checklist_v1');
+  localStorage.removeItem(CHECKLIST_KEY);
   renderChecklist();
 };
 
 window.setMode = (mode) => {
-  currentMode = mode;
   settings.videoMode = mode;
   saveSettings(settings);
-  const isDigital = mode === 'digital';
-  document.documentElement.style.setProperty('--accent', isDigital ? '#38bdf8' : '#f59e0b');
-  document.getElementById('btn-analog').className = `mode-btn ${!isDigital ? 'active analog' : ''}`;
-  document.getElementById('btn-digital').className = `mode-btn ${isDigital ? 'active digital' : ''}`;
-
-  droneScene.setMode(mode);
-  renderMiniCard(selectedPartId);
-  renderFilters();
-  renderPartsList();
+  applyAllSettings();
 };
 
 window.toggleExplode = () => {
+  if (!droneScene?.toggleExplode) return;
   const isExploded = droneScene.toggleExplode();
   document.getElementById('btn-explode').textContent = isExploded ? 'Зібрати' : 'Розібрати';
 };
 
 window.toggleWires = () => {
+  if (!droneScene?.toggleWires) return;
   const shown = droneScene.toggleWires();
   const btn = document.getElementById('btn-wires');
   if (btn) btn.textContent = shown ? 'Лінії: ВКЛ' : 'Лінії: ВИКЛ';
 };
 
-window.resetCamera = () => {
-  droneScene.resetCamera();
-};
-
-window.resetSim = () => {
-  flightSim.reset();
-};
+window.resetCamera = () => droneScene?.resetCamera?.();
+window.resetSim = () => flightSim?.reset?.();
 
 window.toggleSimCamera = () => {
+  if (!flightSim?.toggleCameraMode) return;
   const mode = flightSim.toggleCameraMode();
   const btn = document.getElementById('btn-cam-mode');
   if (btn) btn.textContent = mode === 'fpv' ? 'Камера: FPV' : 'Камера: Ззаду';
 };
 
 window.toggleFlightMode = () => {
+  if (!flightSim?.toggleFlightMode) return;
   const mode = flightSim.toggleFlightMode();
   settings.flightMode = mode;
   saveSettings(settings);
-  const btn = document.getElementById('btn-flight-mode');
-  if (btn) btn.textContent = mode === 'angle' ? 'Режим: ANGLE' : 'Режим: ACRO';
   applyAllSettings();
-};
-
-window.switchTab = (tab) => {
-  activeTab = tab;
-  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.page === tab));
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-
-  if (tab === 'guide') droneScene.resize();
-  if (tab === 'fly') flightSim.resize();
 };
 
 function loop() {
   requestAnimationFrame(loop);
-  if (activeTab === 'guide') droneScene.update();
-  if (activeTab === 'fly') flightSim.update();
+  if (activeTab === 'guide') droneScene?.update?.();
+  if (activeTab === 'fly') flightSim?.update?.();
 }
 
-renderMiniCard(null);
-renderFilters();
-renderPartsList();
 renderChecklist();
 applyAllSettings();
-droneScene.resize();
-flightSim.resize();
+droneScene?.resize?.();
+flightSim?.resize?.();
 loop();
