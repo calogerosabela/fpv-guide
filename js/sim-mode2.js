@@ -40,6 +40,7 @@ export function createFlightSim(container, hudEl) {
 
   let passedCount = 0;
   let cameraMode = 'chase'; // 'chase' | 'fpv'
+  let flightMode = 'acro';  // 'acro' | 'angle'
 
   // Модель дрона
   const drone = new THREE.Group();
@@ -73,20 +74,25 @@ export function createFlightSim(container, hudEl) {
   });
   scene.add(drone);
 
-  // Mode 2: газ (0..1) тримається на позиції, yaw повертається до центру
+  // Mode 2: газ (0..1) тримається на позиції, yaw/pitch/roll повертаються до центру
   const input = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
   const vel = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
   const localX = new THREE.Vector3(1, 0, 0);
+  const localY = new THREE.Vector3(0, 1, 0);
   const localZ = new THREE.Vector3(0, 0, 1);
-  const levelQuat = new THREE.Quaternion();
-  const levelEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  let yawAngle = 0;
-  let pitchRate = 0;
-  let rollRate = 0;
+  const rates = { yaw: 0, pitch: 0, roll: 0 };
+  const deltaQuat = new THREE.Quaternion();
+  const axisQuat = new THREE.Quaternion();
+  const upVec = new THREE.Vector3();
+  const forwardVec = new THREE.Vector3();
+  const rightVec = new THREE.Vector3();
+  const thrustVec = new THREE.Vector3();
 
-  function applyDeadbandAndExpo(v, deadband = 0.06, expo = 0.35) {
+  let lastTime = performance.now();
+
+  function applyDeadbandAndExpo(v, deadband = 0.05, expo = 0.35) {
     const abs = Math.abs(v);
     if (abs < deadband) return 0;
     const norm = (abs - deadband) / (1 - deadband);
@@ -128,12 +134,12 @@ export function createFlightSim(container, hudEl) {
 
       if (isLeft) {
         input.throttle = THREE.MathUtils.clamp((ny + 1) * 0.5, 0, 1);
-        input.yaw = applyDeadbandAndExpo(-nx, 0.06, 0.35);
+        input.yaw = applyDeadbandAndExpo(-nx, 0.05, 0.3);
         const visualDy = (1 - input.throttle * 2) * maxR;
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${visualDy}px))`;
       } else {
-        input.roll = applyDeadbandAndExpo(nx, 0.06, 0.45);
-        input.pitch = applyDeadbandAndExpo(ny, 0.06, 0.45);
+        input.roll = applyDeadbandAndExpo(nx, 0.05, 0.35);
+        input.pitch = applyDeadbandAndExpo(ny, 0.05, 0.35);
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       }
     }
@@ -192,9 +198,9 @@ export function createFlightSim(container, hudEl) {
     drone.position.set(0, 0, 0);
     drone.quaternion.identity();
     vel.set(0, 0, 0);
-    yawAngle = 0;
-    pitchRate = 0;
-    rollRate = 0;
+    rates.yaw = 0;
+    rates.pitch = 0;
+    rates.roll = 0;
     input.throttle = 0;
     input.yaw = 0;
     input.pitch = 0;
@@ -205,81 +211,113 @@ export function createFlightSim(container, hudEl) {
 
   function toggleCameraMode() {
     cameraMode = cameraMode === 'chase' ? 'fpv' : 'chase';
-    camera.fov = cameraMode === 'fpv' ? 92 : 65;
+    camera.fov = cameraMode === 'fpv' ? 95 : 65;
     camera.updateProjectionMatrix();
     return cameraMode;
   }
 
+  function toggleFlightMode() {
+    flightMode = flightMode === 'acro' ? 'angle' : 'acro';
+    return flightMode;
+  }
+
   function update() {
-    const spin = 0.14 + input.throttle * 0.36;
+    const now = performance.now();
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+
+    // Обертання пропелерів
+    const spin = (8 + input.throttle * 34) * dt;
     props.forEach((p, i) => {
       p.rotation.y += i % 2 === 0 ? spin : -spin;
     });
 
-    // Yaw (лівий стік по горизонталі)
-    yawAngle += input.yaw * 0.036;
+    // Rates (рад/с) — як у справжньому FPV-контролері
+    const maxYawRate = 3.2;
+    const maxPitchRate = 6.8; // ~390°/с — легкий фліп правим стіком
+    const maxRollRate = 6.8;
 
-    // Правий стік: кутова швидкість для повних фліпів і бочок
-    const maxRate = 0.145;
-    const hasPitch = Math.abs(input.pitch) > 0.01;
-    const hasRoll = Math.abs(input.roll) > 0.01;
+    let targetPitchRate = input.pitch * maxPitchRate;
+    let targetRollRate = input.roll * maxRollRate;
+    const targetYawRate = input.yaw * maxYawRate;
 
-    const targetPitchRate = hasPitch ? input.pitch * maxRate : 0;
-    const targetRollRate = hasRoll ? input.roll * maxRate : 0;
-    pitchRate += (targetPitchRate - pitchRate) * 0.22;
-    rollRate += (targetRollRate - rollRate) * 0.22;
-
-    // Базовий yaw-поворот у кватерніоні
-    levelEuler.set(0, yawAngle, 0, 'YXZ');
-    levelQuat.setFromEuler(levelEuler);
-
-    if (hasPitch || hasRoll || Math.abs(pitchRate) > 0.004 || Math.abs(rollRate) > 0.004) {
-      drone.rotateOnAxis(localX, pitchRate);
-      drone.rotateOnAxis(localZ, rollRate);
-      // Легка корекція yaw-осі, щоб корпус не «з’їжджав» після бочок
-      const yawFix = new THREE.Quaternion().setFromAxisAngle(worldUp, input.yaw * 0.02);
-      drone.quaternion.premultiply(yawFix);
-    } else {
-      // Плавне повернення в горизонт після відпускання правого стіка
-      drone.quaternion.slerp(levelQuat, 0.08);
+    // У режимі ANGLE додаємо м'яке повернення до горизонту, коли стік у центрі
+    if (flightMode === 'angle') {
+      const euler = new THREE.Euler().setFromQuaternion(drone.quaternion, 'YXZ');
+      const maxAngle = 0.65;
+      const desiredPitch = THREE.MathUtils.clamp(input.pitch * maxAngle, -maxAngle, maxAngle);
+      const desiredRoll = THREE.MathUtils.clamp(input.roll * maxAngle, -maxAngle, maxAngle);
+      targetPitchRate = (desiredPitch - euler.x) * 6.5;
+      targetRollRate = (desiredRoll - euler.z) * 6.5;
     }
 
-    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(worldUp, yawAngle);
-    const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
+    const rateResponse = 1 - Math.exp(-18 * dt);
+    rates.yaw += (targetYawRate - rates.yaw) * rateResponse;
+    rates.pitch += (targetPitchRate - rates.pitch) * rateResponse;
+    rates.roll += (targetRollRate - rates.roll) * rateResponse;
 
-    const hoverThrottle = 0.48;
-    const climbForce = (input.throttle - hoverThrottle) * 0.022;
+    // Застосування локальних кутових швидкостей через кватерніон
+    deltaQuat.identity();
+    if (Math.abs(rates.yaw) > 0.0001) {
+      axisQuat.setFromAxisAngle(localY, rates.yaw * dt);
+      deltaQuat.multiply(axisQuat);
+    }
+    if (Math.abs(rates.pitch) > 0.0001) {
+      axisQuat.setFromAxisAngle(localX, rates.pitch * dt);
+      deltaQuat.multiply(axisQuat);
+    }
+    if (Math.abs(rates.roll) > 0.0001) {
+      axisQuat.setFromAxisAngle(localZ, rates.roll * dt);
+      deltaQuat.multiply(axisQuat);
+    }
 
-    vel.addScaledVector(forward, input.pitch * 0.016);
-    vel.addScaledVector(right, input.roll * 0.016);
-    vel.y += climbForce;
-    vel.multiplyScalar(0.925);
+    drone.quaternion.multiply(deltaQuat).normalize();
 
-    drone.position.add(vel);
+    // Тяга вздовж локального "верху" дрона + гравітація
+    upVec.copy(worldUp).applyQuaternion(drone.quaternion);
+    const gravity = 14.5;
+    const hoverThrust = gravity;
+    const thrustMag = input.throttle * hoverThrust * 2.15;
 
+    thrustVec.copy(upVec).multiplyScalar(thrustMag);
+    vel.addScaledVector(thrustVec, dt);
+    vel.y -= gravity * dt;
+
+    // Повітряний опір (drag)
+    const drag = Math.exp(-1.45 * dt);
+    vel.multiplyScalar(drag);
+
+    drone.position.addScaledVector(vel, dt);
+
+    // Підлога / автоскидання при падінні
     if (drone.position.y < -1.35) {
       reset();
     } else {
-      drone.position.y = Math.min(drone.position.y, 18);
+      drone.position.y = Math.min(drone.position.y, 28);
     }
 
     // Перевірка прольоту крізь кільця
     gates.forEach((g) => {
-      if (!g.passed && drone.position.distanceTo(g.mesh.position) < 2.2) {
+      if (!g.passed && drone.position.distanceTo(g.mesh.position) < 2.3) {
         g.passed = true;
         passedCount += 1;
         g.mesh.material.color.copy(gateMatDone.color);
       }
     });
 
+    // Камера
+    forwardVec.set(0, 0, 1).applyQuaternion(drone.quaternion);
+    rightVec.set(1, 0, 0).applyQuaternion(drone.quaternion);
+
     if (cameraMode === 'fpv') {
       const fpvOffset = new THREE.Vector3(0, 0.35, 1.35).applyQuaternion(drone.quaternion);
-      const lookDir = new THREE.Vector3(0, 0, 1).applyQuaternion(drone.quaternion);
+      const lookTarget = drone.position.clone().add(fpvOffset).addScaledVector(forwardVec, 12);
       camera.position.copy(drone.position).add(fpvOffset);
-      camera.lookAt(camera.position.clone().addScaledVector(lookDir, 10));
+      camera.lookAt(lookTarget);
     } else {
-      const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(worldUp, yawAngle);
-      camera.position.lerp(drone.position.clone().add(camOffset), 0.08);
+      const yawOnly = new THREE.Euler().setFromQuaternion(drone.quaternion, 'YXZ').y;
+      const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(worldUp, yawOnly);
+      camera.position.lerp(drone.position.clone().add(camOffset), 1 - Math.exp(-7 * dt));
       camera.lookAt(drone.position);
     }
 
@@ -287,12 +325,11 @@ export function createFlightSim(container, hudEl) {
       const alt = (drone.position.y + 1.6).toFixed(1);
       const thr = Math.round(input.throttle * 100);
       const camLabel = cameraMode === 'fpv' ? 'FPV' : 'Ззаду';
-      const acro = Math.abs(pitchRate) > 0.06 || Math.abs(rollRate) > 0.06 ? ' · ACRO' : '';
-      hudEl.textContent = `${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}${acro}`;
+      hudEl.textContent = `${flightMode.toUpperCase()} · ${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}`;
     }
 
     renderer.render(scene, camera);
   }
 
-  return { resize, update, reset, toggleCameraMode };
+  return { resize, update, reset, toggleCameraMode, toggleFlightMode };
 }
