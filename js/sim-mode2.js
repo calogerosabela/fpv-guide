@@ -3,44 +3,35 @@ import * as THREE from 'three';
 export function createFlightSim(container, hudEl) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x090f1d);
-  scene.fog = new THREE.FogExp2(0x090f1d, 0.022);
+  scene.fog = new THREE.FogExp2(0x090f1d, 0.025);
 
-  const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 220);
-  camera.position.set(0, 4.4, -10);
+  const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 200);
+  camera.position.set(0, 4.2, -9.5);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-  const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
-  dirLight.position.set(12, 20, 10);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
+  dirLight.position.set(12, 18, 10);
   scene.add(dirLight);
 
-  const grid = new THREE.GridHelper(140, 140, 0x1e3a5f, 0x111b2e);
+  const grid = new THREE.GridHelper(120, 120, 0x1e3a5f, 0x111b2e);
   grid.position.y = -1.6;
   scene.add(grid);
 
-  // Орієнтири на полі (маркери країв траси)
-  const pylonGeo = new THREE.CylinderGeometry(0.18, 0.25, 4.5, 10);
-  const pylonMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, roughness: 0.4 });
-  [[-16, 0.65, 14], [16, 0.65, 14], [-16, 0.65, 44], [16, 0.65, 44]].forEach(([x, y, z]) => {
-    const p = new THREE.Mesh(pylonGeo, pylonMat);
-    p.position.set(x, y, z);
-    scene.add(p);
-  });
-
   // Траса з кілець
   const gateConfigs = [
-    { pos: [0, 2.0, 14], rotY: 0 },
-    { pos: [8, 3.0, 28], rotY: 0.45 },
-    { pos: [-4, 2.4, 44], rotY: -0.35 }
+    { pos: [0, 1.8, 14], rotY: 0 },
+    { pos: [8, 2.8, 28], rotY: 0.45 },
+    { pos: [-4, 2.2, 44], rotY: -0.35 }
   ];
   const gateMatIdle = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 });
   const gateMatDone = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.35 });
 
   const gates = gateConfigs.map((cfg, idx) => {
-    const mesh = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.15, 14, 42), gateMatIdle.clone());
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.15, 14, 42), gateMatIdle.clone());
     mesh.position.set(...cfg.pos);
     mesh.rotation.y = cfg.rotY;
     scene.add(mesh);
@@ -50,12 +41,13 @@ export function createFlightSim(container, hudEl) {
   let passedCount = 0;
   let cameraMode = 'chase'; // 'chase' | 'fpv'
   let flightMode = 'acro';  // 'acro' | 'angle'
-  let crashFlashTimer = 0;
 
   // Модель дрона
   const drone = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.32, 2.8), bodyMat);
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 0.32, 2.8),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 })
+  );
   const nose = new THREE.Mesh(
     new THREE.BoxGeometry(0.7, 0.22, 0.6),
     new THREE.MeshStandardMaterial({ color: 0x22c55e })
@@ -82,13 +74,13 @@ export function createFlightSim(container, hudEl) {
   });
   scene.add(drone);
 
-  // Світловий слід (trail) за дроном
-  const trailMax = 64;
+  // Світловий слід (trail)
+  const trailMax = 48;
   const trailPoints = [];
   const trailGeo = new THREE.BufferGeometry();
   const trailPositions = new Float32Array(trailMax * 3);
   trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
-  const trailMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 });
+  const trailMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
   const trailLine = new THREE.Line(trailGeo, trailMat);
   scene.add(trailLine);
 
@@ -106,17 +98,24 @@ export function createFlightSim(container, hudEl) {
     trailGeo.setDrawRange(0, trailPoints.length);
   }
 
-  // Mode 2 стан
-  const input = { throttle: 0.5, yaw: 0, pitch: 0, roll: 0 };
+  // Mode 2: газ (0..1) тримається на позиції, yaw повертається до центру
+  const input = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
   const vel = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
+  const localX = new THREE.Vector3(1, 0, 0);
+  const localY = new THREE.Vector3(0, 1, 0);
+  const localZ = new THREE.Vector3(0, 0, 1);
 
-  let yaw = 0;
-  let pitch = 0;
-  let roll = 0;
+  const rates = { yaw: 0, pitch: 0, roll: 0 };
+  const deltaQuat = new THREE.Quaternion();
+  const axisQuat = new THREE.Quaternion();
+  const upVec = new THREE.Vector3();
+  const forwardVec = new THREE.Vector3();
+  const thrustVec = new THREE.Vector3();
+
   let lastTime = performance.now();
 
-  function applyDeadbandAndExpo(v, deadband = 0.05, expo = 0.25) {
+  function applyDeadbandAndExpo(v, deadband = 0.05, expo = 0.35) {
     const abs = Math.abs(v);
     if (abs < deadband) return 0;
     const norm = (abs - deadband) / (1 - deadband);
@@ -158,12 +157,12 @@ export function createFlightSim(container, hudEl) {
 
       if (isLeft) {
         input.throttle = THREE.MathUtils.clamp((ny + 1) * 0.5, 0, 1);
-        input.yaw = applyDeadbandAndExpo(-nx, 0.05, 0.25);
+        input.yaw = applyDeadbandAndExpo(-nx, 0.05, 0.3);
         const visualDy = (1 - input.throttle * 2) * maxR;
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${visualDy}px))`;
       } else {
-        input.roll = applyDeadbandAndExpo(nx, 0.05, 0.25);
-        input.pitch = applyDeadbandAndExpo(ny, 0.05, 0.25);
+        input.roll = applyDeadbandAndExpo(nx, 0.05, 0.35);
+        input.pitch = applyDeadbandAndExpo(ny, 0.05, 0.35);
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       }
     }
@@ -219,13 +218,13 @@ export function createFlightSim(container, hudEl) {
   }
 
   function reset() {
-    drone.position.set(0, 1.2, 0);
-    drone.rotation.set(0, 0, 0);
+    drone.position.set(0, 0, 0);
+    drone.quaternion.identity();
     vel.set(0, 0, 0);
-    yaw = 0;
-    pitch = 0;
-    roll = 0;
-    input.throttle = 0.5;
+    rates.yaw = 0;
+    rates.pitch = 0;
+    rates.roll = 0;
+    input.throttle = 0;
     input.yaw = 0;
     input.pitch = 0;
     input.roll = 0;
@@ -237,7 +236,7 @@ export function createFlightSim(container, hudEl) {
 
   function toggleCameraMode() {
     cameraMode = cameraMode === 'chase' ? 'fpv' : 'chase';
-    camera.fov = cameraMode === 'fpv' ? 96 : 68;
+    camera.fov = cameraMode === 'fpv' ? 95 : 65;
     camera.updateProjectionMatrix();
     return cameraMode;
   }
@@ -253,87 +252,89 @@ export function createFlightSim(container, hudEl) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
-    const spin = (10 + input.throttle * 38) * dt;
+    const spin = (8 + input.throttle * 34) * dt;
     props.forEach((p, i) => {
       p.rotation.y += i % 2 === 0 ? spin : -spin;
     });
 
-    yaw += input.yaw * 2.6 * dt;
+    const maxYawRate = 3.2;
+    const maxPitchRate = 6.8;
+    const maxRollRate = 6.8;
 
-    if (flightMode === 'acro') {
-      pitch += input.pitch * 5.8 * dt;
-      roll += input.roll * 5.8 * dt;
-    } else {
-      const targetPitch = input.pitch * 0.65;
-      const targetRoll = input.roll * 0.65;
-      pitch += (targetPitch - pitch) * Math.min(1, 10 * dt);
-      roll += (targetRoll - roll) * Math.min(1, 10 * dt);
+    let targetPitchRate = input.pitch * maxPitchRate;
+    let targetRollRate = input.roll * maxRollRate;
+    const targetYawRate = input.yaw * maxYawRate;
+
+    if (flightMode === 'angle') {
+      const euler = new THREE.Euler().setFromQuaternion(drone.quaternion, 'YXZ');
+      const maxAngle = 0.65;
+      const desiredPitch = THREE.MathUtils.clamp(input.pitch * maxAngle, -maxAngle, maxAngle);
+      const desiredRoll = THREE.MathUtils.clamp(input.roll * maxAngle, -maxAngle, maxAngle);
+      targetPitchRate = (desiredPitch - euler.x) * 6.5;
+      targetRollRate = (desiredRoll - euler.z) * 6.5;
     }
 
-    drone.rotation.order = 'YXZ';
-    drone.rotation.y = yaw;
-    drone.rotation.x = pitch;
-    drone.rotation.z = roll;
+    const rateResponse = 1 - Math.exp(-18 * dt);
+    rates.yaw += (targetYawRate - rates.yaw) * rateResponse;
+    rates.pitch += (targetPitchRate - rates.pitch) * rateResponse;
+    rates.roll += (targetRollRate - rates.roll) * rateResponse;
 
-    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(worldUp, yaw);
-    const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
+    deltaQuat.identity();
+    if (Math.abs(rates.yaw) > 0.0001) {
+      axisQuat.setFromAxisAngle(localY, rates.yaw * dt);
+      deltaQuat.multiply(axisQuat);
+    }
+    if (Math.abs(rates.pitch) > 0.0001) {
+      axisQuat.setFromAxisAngle(localX, rates.pitch * dt);
+      deltaQuat.multiply(axisQuat);
+    }
+    if (Math.abs(rates.roll) > 0.0001) {
+      axisQuat.setFromAxisAngle(localZ, rates.roll * dt);
+      deltaQuat.multiply(axisQuat);
+    }
 
-    const invertedFactor = Math.cos(pitch) * Math.cos(roll);
-    const hoverSupport = invertedFactor < 0 ? 5.5 : 0;
-    const verticalAccel = (input.throttle - 0.5) * 24 + hoverSupport;
+    drone.quaternion.multiply(deltaQuat).normalize();
 
-    vel.addScaledVector(forward, input.pitch * 13 * dt);
-    vel.addScaledVector(right, input.roll * 13 * dt);
-    vel.y += verticalAccel * dt;
+    upVec.copy(worldUp).applyQuaternion(drone.quaternion);
+    const gravity = 14.5;
+    const thrustMag = input.throttle * gravity * 2.15;
 
-    const damping = Math.exp(-2.2 * dt);
-    vel.multiplyScalar(damping);
+    thrustVec.copy(upVec).multiplyScalar(thrustMag);
+    vel.addScaledVector(thrustVec, dt);
+    vel.y -= gravity * dt;
+
+    const drag = Math.exp(-1.45 * dt);
+    vel.multiplyScalar(drag);
 
     drone.position.addScaledVector(vel, dt);
 
-    // Підсвічування при ударі об землю + м'який відскок/скидання
-    if (crashFlashTimer > 0) {
-      crashFlashTimer -= dt;
-      bodyMat.emissive.setHex(0x7f1d1d);
-    } else {
-      bodyMat.emissive.setHex(0x000000);
-    }
-
     if (drone.position.y < -1.35) {
-      const impactSpeed = Math.abs(vel.y);
-      if (impactSpeed > 6.5) {
-        crashFlashTimer = 0.45;
-        drone.position.y = -1.25;
-        vel.set(vel.x * 0.3, 3.2, vel.z * 0.3);
-        pitch *= 0.2;
-        roll *= 0.2;
-      } else {
-        reset();
-      }
+      reset();
     } else {
-      drone.position.y = Math.min(drone.position.y, 26);
+      drone.position.y = Math.min(drone.position.y, 28);
     }
 
     pushTrailPoint(drone.position);
 
-    // Перевірка прольоту крізь кільця
     gates.forEach((g) => {
-      if (!g.passed && drone.position.distanceTo(g.mesh.position) < 2.4) {
+      if (!g.passed && drone.position.distanceTo(g.mesh.position) < 2.3) {
         g.passed = true;
         passedCount += 1;
         g.mesh.material.color.copy(gateMatDone.color);
       }
     });
 
-    // Камери
+    forwardVec.set(0, 0, 1).applyQuaternion(drone.quaternion);
+
     if (cameraMode === 'fpv') {
-      const fpvOffset = new THREE.Vector3(0, 0.35, 1.35).applyEuler(drone.rotation);
-      const lookDir = new THREE.Vector3(0, 0, 1).applyEuler(drone.rotation);
+      const fpvOffset = new THREE.Vector3(0, 0.35, 1.35).applyQuaternion(drone.quaternion);
+      const lookTarget = drone.position.clone().add(fpvOffset).addScaledVector(forwardVec, 12);
       camera.position.copy(drone.position).add(fpvOffset);
-      camera.lookAt(camera.position.clone().addScaledVector(lookDir, 12));
+      camera.lookAt(lookTarget);
     } else {
-      const camOffset = new THREE.Vector3(0, 4.4, -10).applyAxisAngle(worldUp, yaw);
-      camera.position.lerp(drone.position.clone().add(camOffset), 1 - Math.exp(-8 * dt));
+      const yawOnly = new THREE.Euler().setFromQuaternion(drone.quaternion, 'YXZ').y;
+      const camOffset = new THREE.Vector3(0, 4.2, -9.5).applyAxisAngle(worldUp, yawOnly);
+      camera.position.lerp(drone.position.clone().add(camOffset), 1 - Math.exp(-7 * dt));
       camera.lookAt(drone.position);
     }
 
@@ -341,8 +342,7 @@ export function createFlightSim(container, hudEl) {
       const alt = (drone.position.y + 1.6).toFixed(1);
       const thr = Math.round(input.throttle * 100);
       const camLabel = cameraMode === 'fpv' ? 'FPV' : 'Ззаду';
-      const crashLabel = crashFlashTimer > 0 ? ' · УДАР' : '';
-      hudEl.textContent = `${flightMode.toUpperCase()} · ${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}${crashLabel}`;
+      hudEl.textContent = `${flightMode.toUpperCase()} · ${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}`;
     }
 
     renderer.render(scene, camera);
