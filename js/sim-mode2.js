@@ -79,6 +79,14 @@ export function createFlightSim(container, hudEl) {
   const worldUp = new THREE.Vector3(0, 1, 0);
   let yawAngle = 0;
 
+  // Стан акро-маневрів (сальто / бочка)
+  const trick = {
+    active: null, // 'flip' | 'roll' | null
+    dir: 1,
+    remaining: 0,
+    speed: 0.14
+  };
+
   function applyDeadbandAndExpo(v, deadband = 0.06, expo = 0.35) {
     const abs = Math.abs(v);
     if (abs < deadband) return 0;
@@ -120,14 +128,13 @@ export function createFlightSim(container, hudEl) {
       const ny = -dy / maxR; // -1 (низ) .. +1 (верх)
 
       if (isLeft) {
-        // Газ у діапазоні 0..1 (тримається після відпускання)
         input.throttle = THREE.MathUtils.clamp((ny + 1) * 0.5, 0, 1);
         input.yaw = applyDeadbandAndExpo(-nx, 0.06, 0.35);
         const visualDy = (1 - input.throttle * 2) * maxR;
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${visualDy}px))`;
       } else {
-        input.roll = applyDeadbandAndExpo(nx, 0.05, 0.3);
-        input.pitch = applyDeadbandAndExpo(ny, 0.05, 0.3);
+        input.roll = applyDeadbandAndExpo(nx, 0.07, 0.55);
+        input.pitch = applyDeadbandAndExpo(ny, 0.07, 0.55);
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       }
     }
@@ -135,7 +142,6 @@ export function createFlightSim(container, hudEl) {
     function resetStick() {
       activeId = null;
       if (isLeft) {
-        // Yaw повертається в 0, газ залишається зафіксованим
         input.yaw = 0;
         syncLeftKnobVisual();
       } else {
@@ -188,12 +194,33 @@ export function createFlightSim(container, hudEl) {
     drone.rotation.set(0, 0, 0);
     vel.set(0, 0, 0);
     yawAngle = 0;
+    trick.active = null;
+    trick.remaining = 0;
     input.throttle = 0;
     input.yaw = 0;
     input.pitch = 0;
     input.roll = 0;
     syncLeftKnobVisual();
     resetGates();
+  }
+
+  function triggerFlip(dir = 1) {
+    if (trick.active) return false;
+    trick.active = 'flip';
+    trick.dir = dir >= 0 ? 1 : -1;
+    trick.remaining = Math.PI * 2;
+    // Невеликий підкид угору, щоб вистачило запасу над сіткою
+    vel.y = Math.max(vel.y, 0.14);
+    return true;
+  }
+
+  function triggerRoll(dir = 1) {
+    if (trick.active) return false;
+    trick.active = 'roll';
+    trick.dir = dir >= 0 ? 1 : -1;
+    trick.remaining = Math.PI * 2;
+    vel.y = Math.max(vel.y, 0.11);
+    return true;
   }
 
   function toggleCameraMode() {
@@ -209,25 +236,48 @@ export function createFlightSim(container, hudEl) {
       p.rotation.y += i % 2 === 0 ? spin : -spin;
     });
 
-    // Плавний yaw без різких ривків
     yawAngle += input.yaw * 0.032;
-    const targetPitch = input.pitch * 0.45;
-    const targetRoll = input.roll * 0.45;
+
+    const maxTilt = cameraMode === 'fpv' ? 0.38 : 0.45;
+    const targetPitch = input.pitch * maxTilt;
+    const targetRoll = input.roll * maxTilt;
 
     drone.rotation.order = 'YXZ';
     drone.rotation.y = yawAngle;
-    drone.rotation.x += (targetPitch - drone.rotation.x) * 0.15;
-    drone.rotation.z += (targetRoll - drone.rotation.z) * 0.15;
+
+    if (trick.active) {
+      const step = Math.min(trick.speed, trick.remaining) * trick.dir;
+      if (trick.active === 'flip') {
+        drone.rotation.x += step;
+      } else {
+        drone.rotation.z += step;
+      }
+      trick.remaining -= Math.abs(step);
+      if (trick.remaining <= 0.001) {
+        trick.active = null;
+        trick.remaining = 0;
+        drone.rotation.x = 0;
+        drone.rotation.z = 0;
+      }
+    } else {
+      const tiltLerp = (Math.abs(input.pitch) > 0.01 || Math.abs(input.roll) > 0.01) ? 0.16 : 0.22;
+      drone.rotation.x += (targetPitch - drone.rotation.x) * tiltLerp;
+      drone.rotation.z += (targetRoll - drone.rotation.z) * tiltLerp;
+    }
 
     const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(worldUp, yawAngle);
     const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
 
-    // Баланс підйомної сили: ~0.48 — утримання висоти, вище — набір, нижче — плавне зниження
     const hoverThrottle = 0.48;
     const climbForce = (input.throttle - hoverThrottle) * 0.022;
 
-    vel.addScaledVector(forward, input.pitch * 0.014);
-    vel.addScaledVector(right, input.roll * 0.014);
+    const clampedPitch = THREE.MathUtils.clamp(drone.rotation.x, -maxTilt, maxTilt);
+    const clampedRoll = THREE.MathUtils.clamp(drone.rotation.z, -maxTilt, maxTilt);
+    const pitchAccel = (input.pitch * 0.65 + (clampedPitch / maxTilt) * 0.35) * 0.015;
+    const rollAccel = (input.roll * 0.65 + (clampedRoll / maxTilt) * 0.35) * 0.015;
+
+    vel.addScaledVector(forward, pitchAccel);
+    vel.addScaledVector(right, rollAccel);
     vel.y += climbForce;
     vel.multiplyScalar(0.92);
 
@@ -263,11 +313,12 @@ export function createFlightSim(container, hudEl) {
       const alt = (drone.position.y + 1.6).toFixed(1);
       const thr = Math.round(input.throttle * 100);
       const camLabel = cameraMode === 'fpv' ? 'FPV' : 'Ззаду';
-      hudEl.textContent = `${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}`;
+      const trickLabel = trick.active === 'flip' ? ' · Фліп' : trick.active === 'roll' ? ' · Бочка' : '';
+      hudEl.textContent = `${camLabel} · Висота: ${alt} м · Газ: ${thr}% · Кільця: ${passedCount}/${gates.length}${trickLabel}`;
     }
 
     renderer.render(scene, camera);
   }
 
-  return { resize, update, reset, toggleCameraMode };
+  return { resize, update, reset, toggleCameraMode, triggerFlip, triggerRoll };
 }
