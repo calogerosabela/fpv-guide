@@ -50,11 +50,10 @@
   <!-- Сторінка 3: Симулятор польоту (Mode 2) -->
   <section class="page" data-page="fly">
     <div id="sim-canvas" class="canvas-box"></div>
-    <div id="sim-hud" class="hud">Ззаду · Висота: 1.6 м · Газ: 0% · Кільця: 0/3</div>
+    <div id="sim-hud" class="hud">ACRO · Ззаду · Висота: 2.8 м · Газ: 50% · Кільця: 0/3</div>
     <div class="top-bar" style="justify-content: flex-end;">
       <div class="actions">
-        <button class="pill-btn" onclick="doFlip(1)">Фліп</button>
-        <button class="pill-btn" onclick="doRoll(1)">Бочка</button>
+        <button id="btn-flight-mode" class="pill-btn" onclick="toggleFlightMode()">Режим: ACRO</button>
         <button id="btn-cam-mode" class="pill-btn" onclick="toggleSimCamera()">Камера: Ззаду</button>
         <button class="pill-btn" onclick="resetSim()">Скинути позицію</button>
       </div>
