@@ -74,31 +74,7 @@ export function createFlightSim(container, hudEl) {
   });
   scene.add(drone);
 
-  // Світловий слід (trail)
-  const trailMax = 48;
-  const trailPoints = [];
-  const trailGeo = new THREE.BufferGeometry();
-  const trailPositions = new Float32Array(trailMax * 3);
-  trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
-  const trailMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
-  const trailLine = new THREE.Line(trailGeo, trailMat);
-  scene.add(trailLine);
-
-  function pushTrailPoint(pos) {
-    trailPoints.push(pos.clone());
-    if (trailPoints.length > trailMax) trailPoints.shift();
-    const arr = trailGeo.getAttribute('position').array;
-    for (let i = 0; i < trailMax; i++) {
-      const pt = trailPoints[Math.min(i, trailPoints.length - 1)] || pos;
-      arr[i * 3] = pt.x;
-      arr[i * 3 + 1] = pt.y;
-      arr[i * 3 + 2] = pt.z;
-    }
-    trailGeo.getAttribute('position').needsUpdate = true;
-    trailGeo.setDrawRange(0, trailPoints.length);
-  }
-
-  // Mode 2: газ (0..1) тримається на позиції, yaw повертається до центру
+  // Mode 2: газ (0..1) тримається на позиції, yaw/pitch/roll повертаються до центру
   const input = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
   const vel = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
@@ -228,8 +204,6 @@ export function createFlightSim(container, hudEl) {
     input.yaw = 0;
     input.pitch = 0;
     input.roll = 0;
-    trailPoints.length = 0;
-    trailGeo.setDrawRange(0, 0);
     syncLeftKnobVisual();
     resetGates();
   }
@@ -243,7 +217,6 @@ export function createFlightSim(container, hudEl) {
 
   function toggleFlightMode() {
     flightMode = flightMode === 'acro' ? 'angle' : 'acro';
-    trailMat.color.setHex(flightMode === 'acro' ? 0x38bdf8 : 0xf59e0b);
     return flightMode;
   }
 
@@ -313,8 +286,6 @@ export function createFlightSim(container, hudEl) {
     } else {
       drone.position.y = Math.min(drone.position.y, 28);
     }
-
-    pushTrailPoint(drone.position);
 
     gates.forEach((g) => {
       if (!g.passed && drone.position.distanceTo(g.mesh.position) < 2.3) {
